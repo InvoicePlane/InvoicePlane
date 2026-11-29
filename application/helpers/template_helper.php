@@ -33,14 +33,33 @@ function render_template_view(string $template_subpath, array $data, bool $retur
         $has_ext   = (bool) pathinfo($template_subpath, PATHINFO_EXTENSION);
         $file_path = CUSTOM_TEMPLATES_FOLDER . $template_subpath . ($has_ext ? '' : '.php');
         if (file_exists($file_path)) {
-            extract($data);
-            ob_start();
-            include $file_path;
-            $output = ob_get_clean();
+            $CI = &get_instance();
+
+            // Bind the include to the controller instance: a custom template copied from a
+            // built-in one (e.g. InvoicePlane_Web.php) calls $this->layout->load_view(...),
+            // and $this is otherwise undefined inside this plain function.
+            //
+            // The include target is read via func_get_arg() rather than `use`, so no $file_path
+            // local exists before extract() runs; $_ci_path is then the only pre-existing local,
+            // and EXTR_SKIP leaves it alone no matter what key $data carries -- including a
+            // '_ci_path' key, which a plain extract($data) (even with the target renamed) would
+            // still let hijack the include. $data's own keys, 'file_path' included, still reach
+            // the template exactly as the caller provided them.
+            $render = Closure::bind(function () {
+                $_ci_path = func_get_arg(0);
+                extract(func_get_arg(1), EXTR_SKIP);
+                ob_start();
+                include $_ci_path;
+
+                return ob_get_clean();
+            }, $CI, $CI);
+
+            $output = $render($file_path, $data);
+
             if ($return) {
                 return $output;
             }
-            $CI = &get_instance();
+
             $CI->output->append_output($output);
 
             return;
@@ -55,14 +74,74 @@ function render_template_view(string $template_subpath, array $data, bool $retur
 /**
  * Parse a template by predefined template tags.
  *
+ * $escape_values controls whether each substituted value is HTML-escaped
+ * before being inserted. Defaults to false to preserve this function's other
+ * callers: QrCode.php substitutes into plain SEPA/EPC remittance text (escaping
+ * would corrupt the QR payload), and the two template views that call this
+ * already wrap the whole result in _htmlsc() themselves, which would double-
+ * escape if this also escaped. Pass true only when $body is genuinely
+ * rendered as HTML and isn't already escaped by the caller — e.g. the HTML
+ * email body in email_invoice()/email_quote(), where these substituted
+ * values (client_name, custom field values, etc.) previously went in raw.
+ *
  * @param $object
  * @param $body
- * @param $model_id
  *
  * @return mixed
  */
-function parse_template($object, $body)
+function parse_template($object, $body, bool $escape_values = false)
 {
+    $allowed_properties = [
+        'client_name',
+        'client_surname',
+        'client_address_1',
+        'client_address_2',
+        'client_city',
+        'client_state',
+        'client_zip',
+        'client_country',
+        'client_phone',
+        'client_fax',
+        'client_mobile',
+        'client_email',
+        'client_web',
+        'client_vat_id',
+        'client_tax_code',
+        'client_avs',
+        'client_insurednumber',
+        'client_weka',
+        'user_name',
+        'user_company',
+        'user_address_1',
+        'user_address_2',
+        'user_city',
+        'user_state',
+        'user_zip',
+        'user_country',
+        'user_phone',
+        'user_fax',
+        'user_mobile',
+        'user_email',
+        'user_web',
+        'user_vat_id',
+        'user_tax_code',
+        'user_bank',
+        'user_iban',
+        'user_bic',
+        'user_subscribernumber',
+        'user_gln',
+        'user_rcc',
+        'invoice_number',
+        'invoice_terms',
+        'quote_number',
+        'sumex_reason',
+        'sumex_diagnosis',
+        'sumex_observations',
+        'sumex_treatmentstart',
+        'sumex_treatmentend',
+        'sumex_casenumber',
+    ];
+
     if (preg_match_all('/{{{([^{|}]*)}}}/', $body, $template_vars)) {
         foreach ($template_vars[1] as $var) {
             switch ($var) {
@@ -141,8 +220,14 @@ function parse_template($object, $body)
                             $replace = '';
                         }
                     } else {
-                        $replace = $object->{$var} ?? $var;
+                        $replace = in_array($var, $allowed_properties, true) && property_exists($object, $var)
+                            ? $object->{$var}
+                            : '';
                     }
+            }
+
+            if ($escape_values) {
+                $replace = htmlspecialchars((string) $replace, ENT_QUOTES, 'UTF-8');
             }
 
             $body = str_replace('{{{' . $var . '}}}', $replace, $body);
@@ -155,7 +240,7 @@ function parse_template($object, $body)
 /**
  * Returns the translated invoice status.
  *
- * @param $invoice->invoice_status_id
+ * @param $id
  *
  * @return string
  */
@@ -372,30 +457,16 @@ function get_validated_template_path($template_name, $type = 'invoice', $scope =
     // Security: Both $type and $scope have been validated in layers 3-4 above (lines 242-251)
     // to ensure they only contain the values 'invoice'/'quote' and 'pdf'/'public' respectively.
     // This prevents path traversal attacks through the type/scope parameters.
-    $template_dir  = $type . '_templates/' . $scope;
-    $template_path = APPPATH . 'views/' . $template_dir . '/' . $validated_name . '.php';
+    $template_dir = $type . '_templates/' . $scope;
 
-    // Defense-in-depth: Validate template path is within allowed directory before checking existence
-    $base_directory = APPPATH . 'views/' . $template_dir;
-    if ( ! validate_file_in_directory($template_path, $base_directory)) {
-        log_message('error', 'Template path validation failed: ' . sanitize_for_logging($validated_name));
-        show_error('Template system error. Please contact administrator.', 500);
-    }
-
-    // Defense-in-depth: Verify template file exists
-    if ( ! file_exists($template_path)) {
+    // Defense-in-depth: resolve the file in the custom templates folder first (matching
+    // render_template_view()'s precedence) and the built-in views directory otherwise,
+    // validating the resolved path is confined to whichever directory it was found in.
+    if ( ! template_file_exists_in_allowed_directory($template_dir, $validated_name)) {
         log_message('error', 'Template file not found: ' . sanitize_for_logging($validated_name) . ', using default: ' . $safe_default_for_log);
         $validated_name = $validated_default;
-        $template_path  = APPPATH . 'views/' . $template_dir . '/' . $validated_name . '.php';
 
-        // Validate fallback template path is within allowed directory before checking existence
-        if ( ! validate_file_in_directory($template_path, $base_directory)) {
-            log_message('error', 'Default template path validation failed: ' . sanitize_for_logging($validated_name));
-            show_error('Template system error. Please contact administrator.', 500);
-        }
-
-        // Critical: If even default doesn't exist, throw error
-        if ( ! file_exists($template_path)) {
+        if ( ! template_file_exists_in_allowed_directory($template_dir, $validated_name)) {
             log_message('error', 'Critical: Default template file not found for ' . $type . '/' . $scope);
             show_error('Template system error. Please contact administrator.', 500);
         }
@@ -405,6 +476,36 @@ function get_validated_template_path($template_name, $type = 'invoice', $scope =
         'path' => $template_dir . '/' . $validated_name . '.php',
         'name' => $validated_name,
     ];
+}
+
+/**
+ * Checks whether a validated template name resolves to an existing file, confined to
+ * whichever directory it is found in.
+ *
+ * Checks CUSTOM_TEMPLATES_FOLDER first, mirroring render_template_view()'s precedence: a
+ * custom template allowlisted via the CUSTOM_*_TEMPLATES_* ipconfig constants only ever
+ * exists there, never under APPPATH . 'views/', so validating it against the built-in
+ * views directory would always fail. Falls back to the built-in views directory otherwise.
+ *
+ * @param string $template_dir   Relative sub-path, e.g. 'invoice_templates/public'
+ * @param string $validated_name Template name already passed through validate_template_name()
+ *
+ * @return bool
+ */
+function template_file_exists_in_allowed_directory(string $template_dir, string $validated_name): bool
+{
+    if (CUSTOM_TEMPLATES_FOLDER) {
+        $custom_base = CUSTOM_TEMPLATES_FOLDER . $template_dir;
+        $custom_path = $custom_base . '/' . $validated_name . '.php';
+        if (validate_file_in_directory($custom_path, $custom_base)) {
+            return true;
+        }
+    }
+
+    $base_directory = APPPATH . 'views/' . $template_dir;
+    $template_path  = $base_directory . '/' . $validated_name . '.php';
+
+    return validate_file_in_directory($template_path, $base_directory);
 }
 
 /**

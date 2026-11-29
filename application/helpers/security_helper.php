@@ -192,6 +192,25 @@ function escape_url_for_javascript($url)
  * Security: Protects against Cross-Site Request Forgery attacks.
  * Should be called at the beginning of any POST/PUT/DELETE controller action.
  *
+ * When csrf_protection is enabled, CodeIgniter's Security::csrf_verify() has
+ * already fully validated the request during bootstrap (see the vendored
+ * system/core/Security.php): a forged or tokenless POST is aborted with a 403
+ * before any controller code runs, and a *valid* POST has its token removed
+ * from $_POST — and, with csrf_regenerate on, its cookie rotated too. Re-reading
+ * $_POST / $_COOKIE here would then see an empty token and reject every
+ * legitimate state-changing POST, which is exactly the "unable to delete
+ * invoice" bug (issue #1694). So on an enabled-protection POST we trust the
+ * framework check that already happened.
+ *
+ * That guarantee does NOT hold for a URI matching csrf_exclude_uris: CI3's
+ * csrf_verify() returns immediately for those (see the same vendored file)
+ * without ever touching $_POST[$token_name], so a null submitted token there
+ * means "never checked", not "checked and consumed". _is_uri_csrf_excluded()
+ * mirrors the framework's own exclusion match so we only take the trust
+ * shortcut when the framework actually ran it; excluded URIs fall through to
+ * the explicit double-submit comparison below, same as when protection is
+ * disabled entirely or a non-POST caller reaches this function.
+ *
  * @return bool True if CSRF token is valid, false otherwise
  */
 function verify_csrf_token(): bool
@@ -210,6 +229,16 @@ function verify_csrf_token(): bool
     // Get CSRF token from cookie
     $cookie_name    = config_item('csrf_cookie_name');
     $expected_token = $CI->input->cookie($cookie_name);
+
+    // CodeIgniter's global CSRF check already ran and passed for this POST
+    // (it consumes $_POST[$token_name] on success). Anything that failed its
+    // check never reaches a controller. Trust that instead of re-validating a
+    // token the framework deliberately cleared — but only when this URI isn't
+    // CSRF-excluded, since an excluded URI never went through that check.
+    $request_method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? ''));
+    if ($request_method === 'POST' && $submitted_token === null && ! _is_uri_csrf_excluded($CI)) {
+        return true;
+    }
 
     // Security: Enforce non-empty string tokens to prevent bypass when both are null
     if ( ! is_string($submitted_token) || empty($submitted_token)) {
@@ -239,3 +268,121 @@ function verify_csrf_token(): bool
 
     return false;
 }
+
+/**
+ * Whether the current request URI matches one of the csrf_exclude_uris
+ * patterns, i.e. whether CI3's own Security::csrf_verify() skipped this
+ * request entirely instead of validating (and consuming) its token.
+ *
+ * Mirrors the matching in the vendored system/core/Security.php exactly so
+ * this stays in sync with what the framework itself actually skips.
+ *
+ * @param object $CI
+ *
+ * @return bool
+ */
+function _is_uri_csrf_excluded($CI): bool
+{
+    $exclude_uris = config_item('csrf_exclude_uris');
+
+    if (empty($exclude_uris)) {
+        return false;
+    }
+
+    $uri_string = $CI->uri->uri_string();
+
+    foreach ($exclude_uris as $excluded) {
+        if (preg_match('#^' . $excluded . '$#i' . (defined('UTF8_ENABLED') && UTF8_ENABLED ? 'u' : ''), $uri_string)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Verify a CSRF token supplied as a request (query-string) parameter.
+ *
+ * Security: gates state-changing side effects that ride along a route which must
+ * stay GET-accessible (for example the "generate PDF" link that also marks an
+ * invoice as sent). A forged cross-site request — an `<img src="…">` tag, a link
+ * prefetch — cannot read the victim's CSRF cookie, so it cannot echo a matching
+ * token in the query string and the side effect is skipped. Same-origin UI links
+ * embed the token via `_csrf_query()` and pass the check. The read part of the
+ * route (streaming the PDF) is left untouched.
+ *
+ * @return bool True if the query-string token matches the CSRF cookie, false otherwise
+ */
+function verify_get_csrf_token(): bool
+{
+    $CI = & get_instance();
+
+    // Check if CSRF protection is enabled
+    if ( ! config_item('csrf_protection')) {
+        return true;
+    }
+
+    // Token echoed back by the same-origin link
+    $token_name      = config_item('csrf_token_name');
+    $submitted_token = $CI->input->get($token_name);
+
+    // Token the browser holds in the CSRF cookie. CodeIgniter's own Security
+    // library prepends cookie_prefix to csrf_cookie_name when it actually sets
+    // and reads the cookie (see CI_Security::__construct()); mirror that here
+    // or a non-default cookie_prefix makes every logout link fail validation.
+    $cookie_name    = config_item('cookie_prefix') . config_item('csrf_cookie_name');
+    $expected_token = $CI->input->cookie($cookie_name);
+
+    // Enforce non-empty string tokens to prevent bypass when both are null
+    if ( ! is_string($submitted_token) || $submitted_token === '') {
+        return false;
+    }
+
+    if ( ! is_string($expected_token) || $expected_token === '') {
+        return false;
+    }
+
+    // Timing-safe comparison
+    return hash_equals($expected_token, $submitted_token);
+}
+
+/**
+ * Encode a string for safe inclusion in a JavaScript string literal.
+ *
+ * Security: Prevents XSS by escaping characters that can break out of JavaScript
+ * string contexts. This encoding is specifically for values being embedded in
+ * JavaScript string literals (single or double quoted).
+ *
+ * This handles:
+ * - Backslash escaping (to prevent escape sequences)
+ * - Quote escaping (to prevent string breakout)
+ * - Line terminators (U+2028, U+2029, \r, \n)
+ * - All < and > are converted to \u003C and \u003E.  (for HTML </script> termination)
+ * - All & are converted to \u0026.
+ * - All ' are converted to \u0027.
+ * - All " are converted to \u0022.
+ * - Unicode characters are encoded (`æøå` becomes `\u00e6\u00f8\u00e5`)
+ *
+ * Example:
+ *   weekStart: '<?php echo encode_for_javascript_string($day); ?>'
+ *
+ * @param mixed $string Value to encode (casts to string)
+ *
+ * @return string JavaScript-safe string
+ */
+function encode_for_javascript_string($string)
+{
+    return substr(
+        json_encode(
+            (string) $string,
+            JSON_THROW_ON_ERROR
+                | JSON_HEX_TAG
+                | JSON_HEX_AMP
+                | JSON_HEX_APOS
+                | JSON_HEX_QUOT
+        ),
+        1,
+        -1
+    );
+}
+

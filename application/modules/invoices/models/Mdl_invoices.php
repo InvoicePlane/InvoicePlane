@@ -58,7 +58,35 @@ class Mdl_Invoices extends Response_Model
         $this->db->select("
             SQL_CALC_FOUND_ROWS
             ip_quotes.*,
-            ip_users.*,
+            ip_users.user_id,
+            ip_users.user_type,
+            ip_users.user_date_created,
+            ip_users.user_date_modified,
+            ip_users.user_name,
+            ip_users.user_company,
+            ip_users.user_address_1,
+            ip_users.user_address_2,
+            ip_users.user_city,
+            ip_users.user_state,
+            ip_users.user_zip,
+            ip_users.user_country,
+            ip_users.user_phone,
+            ip_users.user_fax,
+            ip_users.user_mobile,
+            ip_users.user_email,
+            ip_users.user_web,
+            ip_users.user_vat_id,
+            ip_users.user_tax_code,
+            ip_users.user_active,
+            ip_users.user_language,
+            ip_users.user_subscribernumber,
+            ip_users.user_iban,
+            ip_users.user_gln,
+            ip_users.user_rcc,
+            ip_users.user_bank,
+            ip_users.user_bic,
+            ip_users.user_remittance_text,
+            ip_users.user_invoicing_contact,
             ip_clients.*,
             ip_invoice_sumex.*,
             ip_invoice_amounts.invoice_amount_id,
@@ -477,9 +505,10 @@ class Mdl_Invoices extends Response_Model
      */
     public function get_url_key()
     {
-        $this->load->helper('string');
+        $this->load->helper('ip_security');
 
-        return random_string('alnum', 32);
+        // 16 bytes -> 32 hexadecimal characters (matches the guest-view url_key format).
+        return generate_secure_token(16);
     }
 
     /**
@@ -527,7 +556,8 @@ class Mdl_Invoices extends Response_Model
                 $invoice_array[] = $file;
             }
 
-            rsort($invoice_array);
+            // Names start with a random token, so newest-first has to come from the modification time.
+            usort($invoice_array, static fn (string $a, string $b): int => filemtime($b) <=> filemtime($a));
         }
 
         return $invoice_array;
@@ -591,8 +621,22 @@ class Mdl_Invoices extends Response_Model
 
     public function is_paid()
     {
+        // MY_Model::__call() defers every filter_*() call into $this->filter[],
+        // only applied later by run_filters() inside get()/paginate(). Calling
+        // $this->db->group_start()/group_end() directly instead runs them
+        // immediately against the query builder, producing an empty group right
+        // now and leaving the two filter_where() conditions below to land
+        // outside of it once run_filters() finally applies them — turning this
+        // AND-scoped group into a bare "... AND x=4 OR y=0.00" that matches any
+        // row anywhere, not just within the caller's scoping where_in()/where()
+        // (GHSA-w5r4-8w63-c5h2, CWE-639/862, e.g. guest invoice listing scoped
+        // by client_id). filter_group_start()/filter_group_end() defer the
+        // grouping into the same queue so it wraps the two conditions as
+        // intended.
+        $this->filter_group_start();
         $this->filter_where('invoice_status_id', 4);
         $this->filter_or_where('invoice_balance', '0.00');
+        $this->filter_group_end();
 
         return $this;
     }

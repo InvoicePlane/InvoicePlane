@@ -69,7 +69,7 @@ class Settings extends Admin_Controller
 
                 if (isset($settings[$key . '_field_is_password']) && $value !== '') {
                     // Encrypt passwords but don't save empty passwords
-                    $batch_settings[$key] = $this->crypt->encode(mb_trim($value));
+                    $batch_settings[$key] = $this->crypt->encode(trim($value));
                 } elseif (isset($settings[$key . '_field_is_amount'])) {
                     // Format amount inputs
                     $batch_settings[$key] = standardize_amount($value);
@@ -83,6 +83,39 @@ class Settings extends Admin_Controller
                                 $this->session->set_flashdata('alert_error', trans('invalid_filename'));
                                 redirect('settings');
                             }
+                        }
+                    }
+                    // Security: Validate first_day_of_week to prevent XSS via JavaScript context injection
+                    if ($key === 'first_day_of_week') {
+                        if ( ! in_array($value, ['0', '1', '2', '3', '4', '5', '6'], true)) {
+                            $safe_value = is_scalar($value) ? sanitize_for_logging((string) $value) : '[non-scalar]';
+                            log_message('error', sprintf('Invalid first_day_of_week value attempted by user %d: %s', $this->session->userdata('user_id'), $safe_value));
+                            $this->session->set_flashdata('alert_error', trans('invalid_value_for_field'));
+                            redirect('settings');
+                        }
+                    }
+                    // Security: Validate system_theme to prevent stored XSS (CWE-79) -- this
+                    // setting was previously persisted with no server-side allowlist and echoed
+                    // unescaped by _theme_asset() on every view, including the unauthenticated
+                    // login page. Validate against the same theme list the <select> itself is
+                    // built from.
+                    //
+                    // array_key_exists(), not in_array(..., array_keys(...), true): PHP
+                    // normalizes a purely-numeric string array key (e.g. a theme directory
+                    // literally named "42") to an int, so array_keys() would return 42 (int)
+                    // and strict in_array('42', [42], true) would never match -- rejecting a
+                    // real, legitimately-shipped theme. array_key_exists('42', $themes) looks
+                    // the submitted string up against the array directly, so PHP's own key
+                    // normalization works for it instead of against it. is_string() is checked
+                    // first because array_key_exists() throws a TypeError for a non-int/string
+                    // key (e.g. a crafted settings[system_theme][]=x array), where in_array()
+                    // would have just returned false.
+                    if ($key === 'system_theme') {
+                        if ( ! is_string($value) || ! array_key_exists($value, $this->mdl_settings->get_themes())) {
+                            $safe_value = is_scalar($value) ? sanitize_for_logging((string) $value) : '[non-scalar]';
+                            log_message('error', sprintf('Invalid system_theme value attempted by user %d: %s', $this->session->userdata('user_id'), $safe_value));
+                            $this->session->set_flashdata('alert_error', trans('invalid_value_for_field'));
+                            redirect('settings');
                         }
                     }
                     $batch_settings[$key] = $value;
@@ -177,6 +210,7 @@ class Settings extends Admin_Controller
         $public_invoice_templates = $this->mdl_templates->get_invoice_templates('public');
         $pdf_quote_templates      = $this->mdl_templates->get_quote_templates('pdf');
         $public_quote_templates   = $this->mdl_templates->get_quote_templates('public');
+        $missing_allowlisted_template_settings = $this->mdl_templates->get_missing_allowlisted_template_settings();
 
         // Get all themes
         $available_themes = $this->mdl_settings->get_themes();
@@ -191,6 +225,7 @@ class Settings extends Admin_Controller
                 'pdf_invoice_templates'    => $pdf_invoice_templates,
                 'public_quote_templates'   => $public_quote_templates,
                 'pdf_quote_templates'      => $pdf_quote_templates,
+                'missing_allowlisted_template_settings' => $missing_allowlisted_template_settings,
                 'languages'                => get_available_languages(),
                 'countries'                => get_country_list(trans('cldr')),
                 'date_formats'             => date_formats(),
