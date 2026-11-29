@@ -8,17 +8,23 @@
 /vendor
 /.yarn
 /.yarnrc.yml
+/yarn.lock
+/.pnp.cjs
+/.pnp.loader.mjs
 
 # Workflow artifacts
 audit-report.json
 updated-packages.txt
 pint_output.log
+/.phpunit.result.cache
+/.sandbox-tools
 
 # Other files
 .htaccess
 .idea
 .todo
 .sass-cache
+/application/cache/htmlpurifier/
 adminer.php
 /nbproject
 /patches
@@ -34,3 +40,6 @@ yarn-error.log
 /stan.txt
 /todo.txt
 /yarnpack.txt
+_scratch/
+_scratch/
+test-results/

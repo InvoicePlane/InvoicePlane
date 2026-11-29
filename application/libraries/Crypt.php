@@ -16,6 +16,16 @@ if ( ! defined('BASEPATH')) {
 #[AllowDynamicProperties]
 class Crypt
 {
+    /**
+     * Explicit bcrypt cost for generate_password(). Pinned rather than left to
+     * PASSWORD_BCRYPT's implicit default: Mdl_Sessions::DUMMY_PASSWORD_HASH is
+     * a precomputed hash used to keep the non-existent-account login path's
+     * timing matched to a real one (see Mdl_Sessions::auth()), and that only
+     * holds if both are generated at the same cost. If this value changes,
+     * regenerate that constant at the same cost.
+     */
+    public const BCRYPT_COST = 10;
+
     public function salt(): string
     {
         // Load project-specific crypto helper for cryptographically secure token generation
@@ -35,7 +45,7 @@ class Crypt
      */
     public function generate_password($password, string $salt = ''): string
     {
-        return password_hash($password, PASSWORD_BCRYPT);
+        return password_hash($password, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST]);
     }
 
     /**
@@ -78,7 +88,13 @@ class Crypt
      */
     private function getEncryptionKey(): string
     {
-        $key = getenv('ENCRYPTION_KEY');
+        // env(), not getenv(): Dotenv (bootstrap/kernel.php) only populates
+        // $_ENV/$_SERVER, it never calls putenv(), so getenv() here always
+        // silently returned '' and every encode()/decode() ran with an empty
+        // key — self-consistent (both ends shared the same bug) so nothing
+        // crashed, but it meant encryption-at-rest for gateway credentials and
+        // invoice/quote passwords provided no real confidentiality.
+        $key = (string) env('ENCRYPTION_KEY', '');
         if (preg_match('/^base64:(.*)$/', $key, $matches)) {
             $key = base64_decode($matches[1]);
         }
