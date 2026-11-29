@@ -268,9 +268,21 @@ class Invoices extends Admin_Controller
     {
         $this->load->helper(['pdf', 'template']);
 
+        // Security (CSRF): "mark as sent when generating the PDF" mutates invoice
+        // state — it assigns an official invoice number and flips the status to
+        // sent (optionally locking it read-only). That must never fire on a forged
+        // cross-site GET such as <img src=".../invoices/generate_pdf/ID">, so it
+        // only runs when the request carries a valid same-origin CSRF token. The
+        // PDF itself is a safe read and always streams, regardless of the token.
         if (get_setting('mark_invoices_sent_pdf') == 1) {
-            $this->mdl_invoices->generate_invoice_number_if_applicable($invoice_id);
-            $this->mdl_invoices->mark_sent($invoice_id);
+            if ( ! function_exists('verify_get_csrf_token')) {
+                $this->load->helper('security');
+            }
+
+            if (verify_get_csrf_token()) {
+                $this->mdl_invoices->generate_invoice_number_if_applicable($invoice_id);
+                $this->mdl_invoices->mark_sent($invoice_id);
+            }
         }
 
         // Security: Validate PDF template to prevent LFI
@@ -310,7 +322,7 @@ class Invoices extends Admin_Controller
             $generator = (empty($xml_setting['generator']) ? $generator : $xml_setting['generator']); // Optional
         }
 
-        $filename = trans('invoice') . '_' . str_replace(['\\', '/'], '_', $invoice->invoice_number);
+        $filename = trans('invoice') . '_' . sanitize_document_number_for_filename((string) $invoice->invoice_number);
         $path     = generate_xml_invoice_file($invoice, $items, $generator, $filename, $options);
         $this->output->set_content_type('text/xml');
         $this->output->set_output(file_get_contents($path));
@@ -359,6 +371,10 @@ class Invoices extends Admin_Controller
 
     public function recalculate_all_invoices(): void
     {
+        if ( ! $this->ensure_valid_post_request('invoices/index')) {
+            return;
+        }
+
         $this->db->select('invoice_id');
         $invoice_ids = $this->db->get('ip_invoices')->result();
 

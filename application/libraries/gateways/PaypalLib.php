@@ -35,8 +35,6 @@ class PaypalLib
         ]);
 
         log_message('debug', 'Paypal library client created');
-
-        $this->authorize();
     }
 
     /**
@@ -86,6 +84,7 @@ class PaypalLib
     {
         log_message('debug', 'Paypal library order capturing started');
         try {
+            $order_id = $this->validateOrderId($order_id);
             $response = $this->client->request('POST', 'v2/checkout/orders/' . $order_id . '/capture', [
                 'headers' => $this->buildHeaders([
                     'request_id'   => $this->generateRequestId('capture'),
@@ -95,10 +94,10 @@ class PaypalLib
             log_message('debug', 'Paypal library order capturing completed');
 
             return ['status' => true, 'response' => $response];
-        } catch (ClientException $clientException) {
+        } catch (ClientException|InvalidArgumentException $exception) {
             log_message('debug', 'Paypal library order capturing failed');
 
-            return ['status' => false, 'error' => $clientException];
+            return ['status' => false, 'error' => $exception];
         }
     }
 
@@ -111,6 +110,7 @@ class PaypalLib
     {
         log_message('debug', 'Paypal library show order started');
         try {
+            $order_id = $this->validateOrderId($order_id);
             $response = $this->client->request('GET', 'v2/checkout/orders/' . $order_id, [
                 'headers' => $this->buildHeaders([
                     'content_type' => 'application/json',
@@ -120,10 +120,10 @@ class PaypalLib
             log_message('debug', 'Paypal library show order completed');
 
             return ['status' => true, 'response' => $response];
-        } catch (ClientException $clientException) {
+        } catch (ClientException|InvalidArgumentException $exception) {
             log_message('debug', 'Paypal library show order failed');
 
-            return ['status' => false, 'error' => $clientException];
+            return ['status' => false, 'error' => $exception];
         }
     }
 
@@ -131,6 +131,13 @@ class PaypalLib
     protected function buildHeaders(array $options = []): array
     {
         // $options: ['request_id' => string, 'content_type' => string, 'prefer' => string]
+
+        // Authorize lazily: constructing the library (which every request to the PayPal controller
+        // does) must not cost an outbound OAuth request.
+        if ( ! isset($this->bearer_token)) {
+            $this->authorize();
+        }
+
         $headers = [
             'Content-Type'                  => $options['content_type'] ?? 'application/json',
             'Authorization'                 => 'Bearer ' . $this->bearer_token,
@@ -186,7 +193,31 @@ class PaypalLib
         } catch (ClientException $clientException) {
             log_message('error', 'Paypal library authorization failed');
 
-            return $clientException->getResponse()->getBody();
+            // Rethrow instead of swallowing: buildHeaders() calls this lazily, then
+            // unconditionally reads $this->bearer_token. Returning here instead of
+            // throwing would leave that typed property uninitialized, and PHP throws
+            // an uncatchable-by-PaypalRequestExecutor Error on the next read of it —
+            // a 500 instead of the clean ['status' => false] failure every caller expects.
+            throw $clientException;
         }
+    }
+
+    /**
+     * Validates a PayPal Order ID before it is interpolated into a request URL.
+     *
+     * PayPal Order IDs are alphanumeric (observed pattern: uppercase letters and
+     * digits). Rejecting anything else — in particular path segments like "/" or
+     * "." — prevents a crafted order_id from redirecting the request to a
+     * different PayPal API endpoint than v2/checkout/orders/{id}[/capture].
+     *
+     * @throws InvalidArgumentException on invalid format
+     */
+    private function validateOrderId(string $order_id): string
+    {
+        if ( ! preg_match('/^[A-Za-z0-9]+$/', $order_id)) {
+            throw new InvalidArgumentException('Invalid PayPal order ID format');
+        }
+
+        return $order_id;
     }
 }
