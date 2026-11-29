@@ -431,16 +431,58 @@ class Mdl_Setup extends CI_Model
         $this->load->helper('sql');
         $commands = split_sql_statements($contents);
 
-        foreach ($commands as $command) {
-            $this->db->db_debug = IP_DEBUG;
+        $previous_sql_mode = $this->relax_zero_date_sql_mode();
 
-            $this->db->query($command . ';');
+        try {
+            foreach ($commands as $command) {
+                $this->db->db_debug = IP_DEBUG;
 
-            $error = $this->db->error();
-            if ($error['code'] !== 0) {
-                $this->errors[] = $error['message'];
+                $this->db->query($command . ';');
+
+                $error = $this->db->error();
+                if ($error['code'] !== 0) {
+                    $this->errors[] = $error['message'];
+                }
+            }
+        } finally {
+            if ($previous_sql_mode !== null) {
+                $this->db->query('SET SESSION sql_mode = ' . $this->db->escape($previous_sql_mode));
             }
         }
+    }
+
+    /**
+     * Drops NO_ZERO_DATE and NO_ZERO_IN_DATE from the session sql_mode of this connection.
+     *
+     * MySQL 8's default sql_mode rejects the literal '0000-00-00' even in a plain comparison, and
+     * released migration 043_1.7.2.sql compares a DATE column with it. Stripping the strict modes
+     * (CodeIgniter's 'stricton' => false) does not help, only these two modes do. The migration
+     * files cannot be changed after a release, so the runner lets them run as on MariaDB. Only this
+     * connection changes, and only while the SQL files run; the server's own sql_mode is untouched.
+     *
+     * @return string|null the sql_mode to restore afterwards, or null when nothing was changed
+     */
+    private function relax_zero_date_sql_mode(): ?string
+    {
+        $row = $this->db->query('SELECT @@SESSION.sql_mode AS sql_mode')->row();
+
+        if ($row === null) {
+            return null;
+        }
+
+        $current = (string) $row->sql_mode;
+        $relaxed = implode(',', array_filter(
+            explode(',', $current),
+            static fn (string $mode): bool => ! in_array($mode, ['NO_ZERO_DATE', 'NO_ZERO_IN_DATE'], true)
+        ));
+
+        if ($relaxed === $current) {
+            return null;
+        }
+
+        $this->db->query('SET SESSION sql_mode = ' . $this->db->escape($relaxed));
+
+        return $current;
     }
 
     /**
