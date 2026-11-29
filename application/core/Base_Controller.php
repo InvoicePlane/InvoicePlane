@@ -27,6 +27,7 @@ class Base_Controller extends MX_Controller
         parent::__construct();
 
         $this->config->load('invoice_plane');
+        $this->setSecurityHeaders();
 
         // Don't allow non-ajax requests to ajax controllers
         if ($this->ajax_controller && ! $this->input->is_ajax_request()) {
@@ -51,7 +52,7 @@ class Base_Controller extends MX_Controller
             $this->load->library(['encryption', 'form_validation', 'session', 'ClientTitleEnum']);
             $this->load->database();
 
-            $this->load->helper(['trans', 'number', 'pager', 'invoice', 'date', 'form', 'echo', 'user', 'client', 'country']);
+            $this->load->helper(['trans', 'number', 'pager', 'invoice', 'date', 'form', 'echo', 'user', 'client', 'country', 'security']);
 
             // Load setting model and load settings
             $this->load->model('settings/mdl_settings');
@@ -73,6 +74,21 @@ class Base_Controller extends MX_Controller
 
             // Load the layout module to start building the app
             $this->load->module('layout');
+        }
+    }
+
+    protected function setSecurityHeaders(): void
+    {
+        $this->load->helper('ip_security');
+
+        foreach (security_frame_headers() as $header) {
+            $this->output->set_header($header);
+        }
+
+        $this->output->set_header('Referrer-Policy: strict-origin-when-cross-origin');
+
+        if (env_bool('ENABLE_X_CONTENT_TYPE_OPTIONS', 'true')) {
+            $this->output->set_header('X-Content-Type-Options: nosniff');
         }
     }
 

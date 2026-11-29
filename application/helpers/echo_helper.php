@@ -23,7 +23,7 @@ if ( ! defined('BASEPATH')) {
 function htmlsc($output): ?string
 {
     if (null !== $output) {
-        return htmlspecialchars($output, ENT_QUOTES | ENT_IGNORE);
+        return htmlspecialchars($output, ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED | ENT_HTML5);
     }
 
     return $output;
@@ -42,7 +42,7 @@ function _htmlsc($output)
         return '';
     }
 
-    echo htmlspecialchars($output, ENT_QUOTES | ENT_IGNORE);
+    echo htmlspecialchars($output, ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED | ENT_HTML5);
 }
 
 /**
@@ -58,7 +58,7 @@ function _htmle($output)
         return '';
     }
 
-    echo htmlentities($output, ENT_COMPAT);
+    echo htmlentities($output, ENT_COMPAT  | ENT_SUBSTITUTE | ENT_DISALLOWED | ENT_HTML5);
 }
 
 /**
@@ -96,6 +96,21 @@ function _csrf_field(): void
 }
 
 /**
+ * Return the CSRF token as a URL-encoded "name=value" query fragment.
+ *
+ * Used to append the token to a same-origin, state-changing GET link (for
+ * example the "generate PDF" link that also marks an invoice as sent) so the
+ * server can confirm — via verify_get_csrf_token() — that the request was
+ * initiated by the application rather than forged cross-site.
+ */
+function _csrf_query(): string
+{
+    $CI = & get_instance();
+
+    return rawurlencode($CI->config->item('csrf_token_name')) . '=' . rawurlencode($CI->security->get_csrf_hash());
+}
+
+/**
  * Returns the correct URL for a asset within the theme directory
  * Also appends the current version to the asset to prevent browser caching issues.
  *
@@ -104,7 +119,11 @@ function _csrf_field(): void
 function _theme_asset($asset): void
 {
     $asset = IP_DEBUG ? strtr($asset, ['.min.' => '.']) : $asset;
-    echo base_url() . 'assets/' . get_setting('system_theme', 'invoiceplane');
+    // Security: Defense-in-depth escaping (CWE-79) -- system_theme is validated against the
+    // shipped theme list in Settings::index(), but this sink is reached on 18 views, including
+    // the unauthenticated login page, so it escapes on output too rather than trusting that
+    // every value already in the database was written after that validation existed.
+    echo base_url() . 'assets/' . get_setting('system_theme', 'invoiceplane', true);
     echo '/' . $asset . '?v=' . get_setting('current_version');
 }
 

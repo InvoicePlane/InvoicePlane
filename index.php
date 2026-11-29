@@ -206,7 +206,7 @@ if (($_temp = realpath($system_path)) !== false) {
 } else {
     // Ensure there's a trailing slash
     $system_path = strtr(
-        mb_rtrim($system_path, '/\\'),
+        rtrim($system_path, '/\\'),
         '/\\',
         DIRECTORY_SEPARATOR . DIRECTORY_SEPARATOR
     ) . DIRECTORY_SEPARATOR;
@@ -245,14 +245,14 @@ if (is_dir($application_folder)) {
         $application_folder = $_temp;
     } else {
         $application_folder = strtr(
-            mb_rtrim($application_folder, '/\\'),
+            rtrim($application_folder, '/\\'),
             '/\\',
             DIRECTORY_SEPARATOR . DIRECTORY_SEPARATOR
         );
     }
 } elseif (is_dir(BASEPATH . $application_folder . DIRECTORY_SEPARATOR)) {
     $application_folder = BASEPATH . strtr(
-        mb_trim($application_folder, '/\\'),
+        trim($application_folder, '/\\'),
         '/\\',
         DIRECTORY_SEPARATOR . DIRECTORY_SEPARATOR
     );
@@ -272,14 +272,14 @@ if ( ! isset($view_folder[0]) && is_dir(APPPATH . 'views' . DIRECTORY_SEPARATOR)
         $view_folder = $_temp;
     } else {
         $view_folder = strtr(
-            mb_rtrim($view_folder, '/\\'),
+            rtrim($view_folder, '/\\'),
             '/\\',
             DIRECTORY_SEPARATOR . DIRECTORY_SEPARATOR
         );
     }
 } elseif (is_dir(APPPATH . $view_folder . DIRECTORY_SEPARATOR)) {
     $view_folder = APPPATH . strtr(
-        mb_trim($view_folder, '/\\'),
+        trim($view_folder, '/\\'),
         '/\\',
         DIRECTORY_SEPARATOR . DIRECTORY_SEPARATOR
     );
@@ -307,6 +307,12 @@ define('THEME_FOLDER', FCPATH . 'assets' . DIRECTORY_SEPARATOR);
 $_custom_tpl = env('CUSTOM_TEMPLATES_FOLDER');
 define('CUSTOM_TEMPLATES_FOLDER', $_custom_tpl ? rtrim($_custom_tpl, '/\\') . DIRECTORY_SEPARATOR : null);
 unset($_custom_tpl);
+
+// Explicit allowlists of custom template names, consumed by Mdl_Templates
+define('CUSTOM_INVOICE_TEMPLATES_PDF', env('CUSTOM_INVOICE_TEMPLATES_PDF'));
+define('CUSTOM_INVOICE_TEMPLATES_PUBLIC', env('CUSTOM_INVOICE_TEMPLATES_PUBLIC'));
+define('CUSTOM_QUOTE_TEMPLATES_PDF', env('CUSTOM_QUOTE_TEMPLATES_PDF'));
+define('CUSTOM_QUOTE_TEMPLATES_PUBLIC', env('CUSTOM_QUOTE_TEMPLATES_PUBLIC'));
 
 // Ensure storage temp directory exists
 if ( ! is_dir(STORAGE_TEMP_FOLDER)) {

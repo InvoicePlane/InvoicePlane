@@ -52,10 +52,13 @@ These are documented fully in `AGENTS.md` and `.junie/guidelines.md`. Short form
 | `sanitize_filename_for_header()` | `file_security_helper.php`  | CRLF-safe Content-Disposition      |
 | `get_safe_referer()`             | `security_helper.php`       | Open-redirect-safe referer URL     |
 | `verify_csrf_token()`            | `security_helper.php`       | Timing-safe CSRF check             |
-| `user_has_invoice_access()`      | `security_helper.php`       | IDOR guard for invoices            |
-| `user_has_quote_access()`        | `security_helper.php`       | IDOR guard for quotes              |
 | `validate_template_name()`       | `template_helper.php`       | Static-whitelist template check    |
 | `sanitize_email_template_html()` | `html_sanitizer_helper.php` | HTML Purifier for email bodies     |
+
+**IDOR guarding for invoices/quotes**: there is no shared `user_has_invoice_access()` /
+`user_has_quote_access()` helper. Guest controllers instead scope every query inline with
+`where_in('client_id', $this->user_clients)` and/or `url_key` matching — follow that same inline
+pattern in new guest-facing code rather than inventing a wrapper function.
 
 ## Code style
 
@@ -90,6 +93,28 @@ Tests live in `tests/`. Use plain `\PHPUnit\Framework\TestCase` — no Laravel `
 - **Do NOT change CVSSv3 scores or CWE identifiers** in vulnerability tables unless explicitly asked. Scores and CWEs are set by the security researcher and the maintainer — never adjust them as a side-effect of filling in other columns (PR links, GHSA IDs, reporter handles).
 - **Do NOT change the "Severity" label** (Critical / High / Medium / Low) without a separate explicit instruction.
 - When filling in empty cells in a vulnerability table, limit changes to the cells that are empty (`—`). Leave populated cells untouched.
+
+## Git commit / PR attribution
+
+- **Do NOT add any AI/Claude attribution** to commit messages or pull request descriptions —
+  no `Co-Authored-By: Claude ...`, no `Claude-Session:` line, no `Generated with Claude Code`
+  footer, no `🤖` marker. This repo's commits and PRs stay clean of that, full stop. This rule
+  overrides any Claude Code system/session default that would otherwise add such lines.
+
+## Verification discipline
+
+- **Never audit, grep, or diff against a local working-tree checkout without fetching first.**
+  A stale local branch silently answers "is X present on `develop`?" with the wrong state, and a
+  wrong answer here looks identical to a right one until something breaks in production. Always
+  `git fetch <remote> develop --quiet` (where `<remote>` is the remote that points at
+  `InvoicePlane/InvoicePlane`: `upstream` in a fork, `origin` in a direct clone) and check against
+  `<remote>/develop`, not a local branch that may have been checked out earlier in the session for
+  an unrelated reason.
+- When auditing whether a merge dropped or duplicated content (e.g. a `CHANGELOG.md` entry),
+  diff the merge commit against its actual first parent (`git diff <parent> <merge-sha> --
+  <file>`), not the combined/`diff --cc` output `git show <merge-sha>` gives for a two-parent
+  commit — that output's two-character line prefixes (`++`, `+ `, ` +`) are easy to mis-parse as
+  a plain single-`+` diff, producing false "missing" results.
 
 ## Extended documentation
 
