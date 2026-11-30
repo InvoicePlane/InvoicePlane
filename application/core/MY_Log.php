@@ -126,16 +126,20 @@ class MY_Log extends CI_Log
         // tempnam() creates the file with mode 0600 whatever the umask or a default ACL on the folder
         // says: the copy holds the whole log and may outlive this request. It falls back to the system
         // temp folder when it cannot write here, which is not where a kept copy belongs.
-        $created   = @tempnam($this->_log_path, 'log-repair-');
-        $copy_path = $created . '.php';
-        $copy      = false;
-
-        if ($created !== false && realpath(dirname($created)) === realpath($this->_log_path) && @rename($created, $copy_path)) {
-            $copy = @fopen($copy_path, 'r+b');
-        } elseif ($created !== false) {
-            @unlink($created);
+        $created = @tempnam($this->_log_path, 'log-repair-');
+        if ($created === false) {
+            return;
         }
 
+        $copy_path = $created . '.php';
+
+        if (realpath(dirname($created)) !== realpath($this->_log_path) || ! @rename($created, $copy_path)) {
+            @unlink($created);
+
+            return;
+        }
+
+        $copy = @fopen($copy_path, 'r+b');
         if ($copy === false) {
             @unlink($copy_path);
 
