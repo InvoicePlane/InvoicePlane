@@ -123,14 +123,22 @@ class MY_Log extends CI_Log
      */
     private function prepend_direct_access_guard($handle): void
     {
-        $copy_path = $this->_log_path . 'log-repair-' . bin2hex(random_bytes(8)) . '.php';
+        // tempnam() creates the file with mode 0600 whatever the umask or a default ACL on the folder
+        // says: the copy holds the whole log and may outlive this request. It falls back to the system
+        // temp folder when it cannot write here, which is not where a kept copy belongs.
+        $created   = @tempnam($this->_log_path, 'log-repair-');
+        $copy_path = $created . '.php';
+        $copy      = false;
 
-        // Created readable by this user only: the copy holds the whole log and may outlive this request
-        $umask = umask(0077);
-        $copy  = @fopen($copy_path, 'x+b');
-        umask($umask);
+        if ($created !== false && realpath(dirname($created)) === realpath($this->_log_path) && @rename($created, $copy_path)) {
+            $copy = @fopen($copy_path, 'r+b');
+        } elseif ($created !== false) {
+            @unlink($created);
+        }
 
         if ($copy === false) {
+            @unlink($copy_path);
+
             return;
         }
 
