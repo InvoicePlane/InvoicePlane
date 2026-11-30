@@ -19,6 +19,9 @@ class MY_Log extends CI_Log
 {
     private const DIRECT_ACCESS_GUARD = "<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>\n\n";
 
+    /** True while the log file is locked for the repair; anything logged in that time would wait on that lock forever. */
+    private bool $repairing = false;
+
     public function __construct()
     {
         $this->_levels['WARNING'] = $this->_levels['ERROR'];
@@ -34,8 +37,18 @@ class MY_Log extends CI_Log
      */
     public function write_log($level, $msg)
     {
+        if ($this->repairing) {
+            return false;
+        }
+
         if ($this->is_written($level)) {
-            $this->restore_direct_access_guard();
+            $this->repairing = true;
+
+            try {
+                $this->restore_direct_access_guard();
+            } finally {
+                $this->repairing = false;
+            }
         }
 
         return parent::write_log($level, $msg);
@@ -100,14 +113,18 @@ class MY_Log extends CI_Log
      * The file keeps its inode, because other requests hold it open for appending and wait on its lock.
      * The new contents are first built in a second file, in chunks, so that a large log needs no memory
      * and the log is only emptied once that copy is complete. If writing it back fails, the copy stays
-     * in the log folder (without a .php extension) so that nothing is lost.
+     * in the log folder so that nothing is lost; it is a .php file that starts with the line, so it is
+     * no more readable from outside than the log itself.
+     *
+     * Failures are read from the return values. The calls are silenced because a PHP notice here would
+     * be handed to this logger while it holds the lock.
      *
      * @param resource $handle the log file, opened for reading and writing and locked
      */
     private function prepend_direct_access_guard($handle): void
     {
-        $copy_path = tempnam($this->_log_path, 'log-repair-');
-        $copy      = $copy_path === false ? false : fopen($copy_path, 'w+b');
+        $copy_path = $this->_log_path . 'log-repair-' . bin2hex(random_bytes(8)) . '.php';
+        $copy      = @fopen($copy_path, 'x+b');
         if ($copy === false) {
             return;
         }
@@ -115,24 +132,24 @@ class MY_Log extends CI_Log
         $size = (int) (fstat($handle)['size'] ?? 0);
         rewind($handle);
 
-        $complete = fwrite($copy, self::DIRECT_ACCESS_GUARD) === strlen(self::DIRECT_ACCESS_GUARD)
-            && stream_copy_to_stream($handle, $copy) === $size;
+        $complete = @fwrite($copy, self::DIRECT_ACCESS_GUARD) === strlen(self::DIRECT_ACCESS_GUARD)
+            && @stream_copy_to_stream($handle, $copy) === $size;
 
         if ( ! $complete) {
             fclose($copy);
-            unlink($copy_path);
+            @unlink($copy_path);
 
             return;
         }
 
         rewind($copy);
         rewind($handle);
-        ftruncate($handle, 0);
-        $restored = stream_copy_to_stream($copy, $handle) === $size + strlen(self::DIRECT_ACCESS_GUARD);
+        $restored = @ftruncate($handle, 0)
+            && @stream_copy_to_stream($copy, $handle) === $size + strlen(self::DIRECT_ACCESS_GUARD);
         fclose($copy);
 
         if ($restored) {
-            unlink($copy_path);
+            @unlink($copy_path);
         }
     }
 }
