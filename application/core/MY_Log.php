@@ -13,7 +13,8 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * CodeIgniter only writes the "No direct script access" line when it creates the file, so a file that
  * was emptied in place (logrotate copytruncate), created by something else or restored without that
  * line would run whatever PHP a request managed to log, on a web server that serves application/.
- * This class puts the line back before a write and keeps PHP tags out of the logged text.
+ * This class puts the line back before a write, writes nothing to a log file it could not give the
+ * line, and keeps PHP tags out of the logged text.
  */
 class MY_Log extends CI_Log
 {
@@ -45,9 +46,15 @@ class MY_Log extends CI_Log
             $this->repairing = true;
 
             try {
-                $this->restore_direct_access_guard();
+                $guarded = $this->restore_direct_access_guard();
             } finally {
                 $this->repairing = false;
+            }
+
+            // Nothing is added to a log file that could not be given its line: it stays a PHP file
+            // that runs from its first byte. The failure cannot be logged either, for the same reason.
+            if ( ! $guarded) {
+                return false;
             }
         }
 
@@ -84,29 +91,33 @@ class MY_Log extends CI_Log
         return $this->_levels[$level] <= $this->_threshold || isset($this->_threshold_array[$this->_levels[$level]]);
     }
 
-    private function restore_direct_access_guard(): void
+    /**
+     * @return bool false when the log file exists as a PHP file and could not be given its line
+     */
+    private function restore_direct_access_guard(): bool
     {
         $filepath = $this->_log_path . $this->_log_filename;
 
         // A missing file gets the line from CI_Log::write_log(); other extensions are not run as PHP
         if (substr($this->_log_filename, -3) !== 'php' || ! is_file($filepath)) {
-            return;
+            return true;
         }
 
         $handle = @fopen($filepath, 'c+b');
         if ($handle === false) {
-            return;
+            return false;
         }
 
         flock($handle, LOCK_EX);
 
         // Only the first bytes are read on the usual path
-        if (fread($handle, strlen(self::DIRECT_ACCESS_GUARD)) !== self::DIRECT_ACCESS_GUARD) {
-            $this->prepend_direct_access_guard($handle);
-        }
+        $guarded = fread($handle, strlen(self::DIRECT_ACCESS_GUARD)) === self::DIRECT_ACCESS_GUARD
+            || $this->prepend_direct_access_guard($handle);
 
         flock($handle, LOCK_UN);
         fclose($handle);
+
+        return $guarded;
     }
 
     /**
@@ -120,15 +131,24 @@ class MY_Log extends CI_Log
      * be handed to this logger while it holds the lock.
      *
      * @param resource $handle the log file, opened for reading and writing and locked
+     *
+     * @return bool whether the log file now starts with the line
      */
-    private function prepend_direct_access_guard($handle): void
+    protected function prepend_direct_access_guard($handle): bool
     {
+        $size = (int) (fstat($handle)['size'] ?? 0);
+
+        // An emptied log, the usual case after rotation, needs no copy
+        if ($size === 0) {
+            return @fwrite($handle, self::DIRECT_ACCESS_GUARD) === strlen(self::DIRECT_ACCESS_GUARD);
+        }
+
         // tempnam() creates the file with mode 0600 whatever the umask or a default ACL on the folder
         // says: the copy holds the whole log and may outlive this request. It falls back to the system
         // temp folder when it cannot write here, which is not where a kept copy belongs.
         $created = @tempnam($this->_log_path, 'log-repair-');
         if ($created === false) {
-            return;
+            return false;
         }
 
         $copy_path = $created . '.php';
@@ -136,17 +156,16 @@ class MY_Log extends CI_Log
         if (realpath(dirname($created)) !== realpath($this->_log_path) || ! @rename($created, $copy_path)) {
             @unlink($created);
 
-            return;
+            return false;
         }
 
         $copy = @fopen($copy_path, 'r+b');
         if ($copy === false) {
             @unlink($copy_path);
 
-            return;
+            return false;
         }
 
-        $size = (int) (fstat($handle)['size'] ?? 0);
         rewind($handle);
 
         $complete = @fwrite($copy, self::DIRECT_ACCESS_GUARD) === strlen(self::DIRECT_ACCESS_GUARD)
@@ -156,7 +175,7 @@ class MY_Log extends CI_Log
             fclose($copy);
             @unlink($copy_path);
 
-            return;
+            return false;
         }
 
         rewind($copy);
@@ -168,5 +187,7 @@ class MY_Log extends CI_Log
         if ($restored) {
             @unlink($copy_path);
         }
+
+        return $restored;
     }
 }
