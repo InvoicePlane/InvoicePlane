@@ -124,7 +124,12 @@ class MY_Log extends CI_Log
     private function prepend_direct_access_guard($handle): void
     {
         $copy_path = $this->_log_path . 'log-repair-' . bin2hex(random_bytes(8)) . '.php';
-        $copy      = @fopen($copy_path, 'x+b');
+
+        // Created readable by this user only: the copy holds the whole log and may outlive this request
+        $umask = umask(0077);
+        $copy  = @fopen($copy_path, 'x+b');
+        umask($umask);
+
         if ($copy === false) {
             return;
         }
