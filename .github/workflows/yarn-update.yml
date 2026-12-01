@@ -86,7 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           UPDATE_TYPE: ${{ inputs.update_type }}
-          BRANCH: automated/yarn-update-${{ github.run_number }}
+          BRANCH: automated/yarn-update-${{ github.run_number }}-${{ github.run_attempt }}
           BASE: ${{ github.ref_name }}
         run: |
           title="chore(deps): update Yarn dependencies (${UPDATE_TYPE})"
