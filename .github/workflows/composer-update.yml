@@ -12,15 +12,14 @@ on:
           - patch-minor
           - all-dependencies
         default: 'security-patch'
-  schedule:
-    - cron: '0 9 * * 1'
 
 permissions:
   contents: write
   pull-requests: write
 
-# Requires a PAT secret named PAT_TOKEN with repo and workflow scopes to open pull requests.
-# https://github.com/settings/tokens
+# The pull request is opened with the PAT_TOKEN secret when it is set, so that the other workflows run on it.
+# Without that secret the workflow token is used, which needs "Allow GitHub Actions to create and approve pull
+# requests" in the repository settings, and the checks then have to be started by hand.
 
 jobs:
   update:
@@ -32,6 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          token: ${{ secrets.PAT_TOKEN || github.token }}
 
       - name: Setup PHP with Composer
         uses: ./.github/actions/setup-php-composer
@@ -42,17 +42,15 @@ jobs:
         run: composer audit --format=json > audit-report.json || true
 
       - name: Update (security & patch)
-        if: >
-          github.event.inputs.update_type == 'security-patch' ||
-          github.event_name == 'schedule'
+        if: inputs.update_type == 'security-patch'
         run: composer update --with-dependencies --prefer-stable --no-interaction
 
       - name: Update (patch & minor)
-        if: github.event.inputs.update_type == 'patch-minor'
+        if: inputs.update_type == 'patch-minor'
         run: composer update --prefer-stable --no-interaction
 
       - name: Update (all)
-        if: github.event.inputs.update_type == 'all-dependencies'
+        if: inputs.update_type == 'all-dependencies'
         run: composer bump && composer update
 
       - name: Check for changes
@@ -97,34 +95,50 @@ jobs:
 
       - name: Create pull request
         if: steps.changes.outputs.detected == 'true'
-        uses: peter-evans/create-pull-request@v6
-        with:
-          token: ${{ secrets.PAT_TOKEN }}
-          commit-message: "chore(deps): update Composer dependencies (${{ github.event.inputs.update_type || 'security-patch' }})"
-          branch: automated/composer-update-${{ github.run_number }}
-          delete-branch: false
-          title: "chore(deps): update Composer dependencies (${{ github.event.inputs.update_type || 'security-patch' }})"
-          body: |
-            ## Composer dependency update
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          UPDATE_TYPE: ${{ inputs.update_type }}
+          BRANCH: automated/composer-update-${{ github.run_number }}-${{ github.run_attempt }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          title="chore(deps): update Composer dependencies (${UPDATE_TYPE})"
 
-            **Update scope:** ${{ github.event.inputs.update_type || 'security-patch' }}
-            **Triggered by:** ${{ github.event_name }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add composer.lock composer.json
+          git commit -m "$title"
+          git push origin "$BRANCH"
 
-            ### Changed packages
+          {
+            echo "## Composer dependency update"
+            echo
+            echo "**Update scope:** ${UPDATE_TYPE}"
+            echo
+            echo "### Changed packages"
+            echo
+            echo '```'
+            cat updated-packages.txt
+            echo '```'
+            echo
+            echo "### Review checklist"
+            echo
+            echo "- [ ] Review changelogs for changed packages"
+            echo "- [ ] Run PHPUnit"
+            echo "- [ ] Test manually in a development environment"
+          } > pull-request-body.md
 
-            ```
-            ${{ steps.summary.outputs.PACKAGES }}
-            ```
+          for label in dependencies composer automated-pr; do
+            gh label create "$label" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          done
 
-            ### Review checklist
-
-            - [ ] Review changelogs for changed packages
-            - [ ] Run PHPUnit
-            - [ ] Test manually in a development environment
-          labels: |
-            dependencies
-            composer
-            automated-pr
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base "$BASE" \
+            --head "$BRANCH" \
+            --title "$title" \
+            --body-file pull-request-body.md \
+            --label dependencies --label composer --label automated-pr
 
       - name: No changes
         if: steps.changes.outputs.detected == 'false'
