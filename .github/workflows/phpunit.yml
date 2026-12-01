@@ -1,11 +1,11 @@
 name: PHPUnit
 
-# PHP version policy:
-#   - Every push to prep/v180 and every pull request runs the suite on the
-#     PHP 8.2 floor (composer.json requires ^8.2), so day-to-day CI stays fast.
-#   - The weekly schedule and manual runs sweep every supported version
-#     (8.2, 8.3, 8.4) so upper-version regressions are still caught, without
-#     paying for a full matrix on every push.
+# Manual only: start it from the Actions tab. The upstream develop branch has no
+# PHPUnit harness yet, so a push or pull request trigger would fail on every
+# pull request that targets it.
+#
+# PHP version policy: "all" (the default) runs the suite on 8.2, 8.3 and 8.4;
+# pick one version to run it on that version only (composer.json requires ^8.2).
 #
 # Database: the suite runs against MariaDB, so it exercises the same SQL
 # (NOW(), IF(), DATEDIFF(), ...) the application uses in production. The
@@ -13,14 +13,6 @@ name: PHPUnit
 # seeded via tests/Support/seed-test-db.php.
 
 on:
-  # Not every push to every branch — only the shared integration branch and
-  # pull requests. Feature-branch work is covered when it opens/updates a PR.
-  push:
-    branches:
-      - prep/v180
-  pull_request:
-  #schedule:
-  #  - cron: '0 6 * * 1'   # Mondays 06:00 UTC — full version sweep
   workflow_dispatch:
     inputs:
       php_version:
@@ -55,18 +47,11 @@ jobs:
     steps:
       - id: resolve
         run: |
-          case "${{ github.event_name }}" in
-            schedule)
-              versions='["8.2","8.3","8.4"]' ;;
-            workflow_dispatch)
-              if [ "${{ github.event.inputs.php_version }}" = "all" ]; then
-                versions='["8.2","8.3","8.4"]'
-              else
-                versions='["${{ github.event.inputs.php_version }}"]'
-              fi ;;
-            *)
-              versions='["8.2"]' ;;
-          esac
+          if [ "${{ github.event.inputs.php_version }}" = "all" ]; then
+            versions='["8.2","8.3","8.4"]'
+          else
+            versions='["${{ github.event.inputs.php_version }}"]'
+          fi
           echo "versions=$versions" >> "$GITHUB_OUTPUT"
 
   test:
