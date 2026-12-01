@@ -149,11 +149,11 @@ To create and configure the PAT:
 8. Name: `PAT_TOKEN`, Value: paste your token
 9. Click "Add secret"
 
-**Why a PAT?**
+**Tokens and checks**
 
-A pull request opened with the default `GITHUB_TOKEN` does not trigger other workflows (like CI tests). This is a GitHub security measure. With `PAT_TOKEN` set, the workflows that listen to pull requests (`php-lint.yml`, and the Docker checks when their files change) run on it. Without it the workflow falls back to `GITHUB_TOKEN`, which needs "Allow GitHub Actions to create and approve pull requests" enabled in the repository settings, and those checks have to be started by hand.
+Without `PAT_TOKEN` the workflow falls back to `GITHUB_TOKEN`, which needs "Allow GitHub Actions to create and approve pull requests" enabled in the repository settings. GitHub also holds back workflow runs for a pull request opened with `GITHUB_TOKEN`; a pull request opened with a PAT does not have that restriction.
 
-PHPUnit and PHPStan are manual workflows in either case: start them from the Actions tab against the update branch before merging.
+No check starts by itself on a dependency pull request with either token. It changes only the manifest and the lockfile, the workflows that listen to pull requests (`php-lint.yml` and the Docker checks) are filtered to other paths, and PHPUnit and PHPStan are manual workflows. Start PHPUnit, PHPStan and PHP Lint from the Actions tab against the update branch before merging.
 
 **Required Permissions:**
 - `contents: write` - For creating branches and commits
@@ -194,11 +194,11 @@ To create and configure the PAT:
 8. Name: `PAT_TOKEN`, Value: paste your token
 9. Click "Add secret"
 
-**Why a PAT?**
+**Tokens and checks**
 
-A pull request opened with the default `GITHUB_TOKEN` does not trigger other workflows (like CI tests). This is a GitHub security measure. With `PAT_TOKEN` set, the workflows that listen to pull requests (`php-lint.yml`, and the Docker checks when their files change) run on it. Without it the workflow falls back to `GITHUB_TOKEN`, which needs "Allow GitHub Actions to create and approve pull requests" enabled in the repository settings, and those checks have to be started by hand.
+Without `PAT_TOKEN` the workflow falls back to `GITHUB_TOKEN`, which needs "Allow GitHub Actions to create and approve pull requests" enabled in the repository settings. GitHub also holds back workflow runs for a pull request opened with `GITHUB_TOKEN`; a pull request opened with a PAT does not have that restriction.
 
-PHPUnit and PHPStan are manual workflows in either case: start them from the Actions tab against the update branch before merging.
+No check starts by itself on a dependency pull request with either token. It changes only the manifest and the lockfile, the workflows that listen to pull requests (`php-lint.yml` and the Docker checks) are filtered to other paths, and PHPUnit and PHPStan are manual workflows. Start PHPUnit, PHPStan and PHP Lint from the Actions tab against the update branch before merging.
 
 **Required Permissions:**
 - `contents: write` - For creating branches and commits
