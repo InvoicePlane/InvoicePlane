@@ -221,6 +221,7 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 
 ### Bug fixes
 
+- **Dashboard totals for last month and last quarter were empty in January and in the first quarter:** the "last month" and "last quarter" invoice and quote status totals shifted the month or quarter but kept the year at the current year, so in January (last month = December) and from January to March (last quarter = Q4) they matched nothing. The year is now taken from the same shifted date as the month and the quarter.
 - **Deleting an invoice or quote item through another document's URL removed the item:** `invoices/ajax/delete_item/<id>` and `quotes/ajax/delete_item/<id>` only checked that the document in the URL exists, then deleted the posted item id whichever document it belonged to, so one invoice's (or quote's) URL could remove a line of another and leave that document's totals stale. The item must now belong to the document named in the URL; any other combination answers `success: 0` and deletes nothing.
 
 - **The online payment log (Payments > Online logs) printed provider responses unescaped:** the driver, response message, reference and id of each `ip_merchant_responses` row went into the table as raw HTML, so a payment provider response containing markup (or script) ran in the browser of the administrator who opened the log. All four columns are now escaped with `htmlsc()`, like the invoice number next to them.
