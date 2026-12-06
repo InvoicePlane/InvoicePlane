@@ -292,8 +292,17 @@ class Sessions extends Base_Controller
                     'user_passwordreset_token_expiry' => $expiry_timestamp,
                 ];
 
+                // Binary comparison: the collation alone would also match a look-alike spelling of the stored address.
                 $this->db->where('user_id', $user->user_id);
+                $this->db->where('BINARY user_email = ' . $this->db->escape((string) $user->user_email), null, false);
                 $this->db->update('ip_users', $db_array);
+
+                if ($this->db->affected_rows() < 1) {
+                    // The account changed between the lookup and the write: no token was stored, so send no link.
+                    $this->session->set_flashdata('alert_success', trans('email_successfully_sent'));
+                    log_message('warning', 'Password reset token not stored, the account changed during the request (hash: ' . hash('sha256', $email) . ') from IP: ' . sanitize_for_logging($this->input->ip_address()));
+                    redirect('sessions/login');
+                }
 
                 // The users table compares emails with an accent-insensitive collation, so the submitted address can
                 // match an account whose stored address is a different mailbox (bücher.example vs bucher.example).
