@@ -292,8 +292,13 @@ class Sessions extends Base_Controller
                     'user_passwordreset_token_expiry' => $expiry_timestamp,
                 ];
 
-                $this->db->where('user_email', $email);
+                $this->db->where('user_id', $user->user_id);
                 $this->db->update('ip_users', $db_array);
+
+                // The users table compares emails with an accent-insensitive collation, so the submitted address can
+                // match an account whose stored address is a different mailbox (bücher.example vs bucher.example).
+                // The link goes to the stored address only.
+                $recipient = (string) $user->user_email;
 
                 // Send the email with reset link
                 $this->load->helper('mailer');
@@ -313,7 +318,7 @@ class Sessions extends Base_Controller
                 if (mailer_configured()) {
                     $this->load->helper('mailer/phpmailer');
 
-                    if ( ! phpmail_send($email_from, $email, trans('password_reset'), $email_message)) {
+                    if ( ! phpmail_send($email_from, $recipient, trans('password_reset'), $email_message)) {
                         $email_failed = true;
                     }
                 } else {
@@ -325,7 +330,7 @@ class Sessions extends Base_Controller
 
                     // Set the email params
                     $this->email->from($email_from);
-                    $this->email->to($email);
+                    $this->email->to($recipient);
                     $this->email->subject(trans('password_reset'));
                     $this->email->message($email_message);
 
