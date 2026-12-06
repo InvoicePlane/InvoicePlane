@@ -200,10 +200,11 @@ class Stripe extends Base_Controller
 
             // paid / cancel (+other flow)
             // Admin (& error log) message
+            // A Checkout Session carries amount_total and currency; amount_received and application_fee_amount belong
+            // to the PaymentIntent and are not on the session, so the amount comes from amount_total.
             $response = $paid ? '. livemode: ' . trans($session->livemode ? 'yes' : 'no')
                                 . ', currency: ' . $session->currency
-                                . ', amount: ' . amount_from_minor_units($session->amount_received, stripe_minor_unit_multiplier($session->currency))              // 0 in test. Set in live mode?
-                                . ', fee: ' . amount_from_minor_units($session->application_fee_amount, stripe_minor_unit_multiplier($session->currency))       // 0 in test. Set in live mode?
+                                . ', amount: ' . amount_from_minor_units($session->amount_total, stripe_minor_unit_multiplier((string) $session->currency))
                                 . ', session ID: ' . $session->id                                   // Unique identifier for the object.
                                 : ($session->cancel ? $session->cancellation_reason : $session->last_payment_error); // Cancelled
             // User (& error) message. Keep the status-specific message already set
