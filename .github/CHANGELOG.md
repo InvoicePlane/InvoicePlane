@@ -20,7 +20,7 @@ Thanks to [@1icarus2](https://github.com/1icarus2), [@Iweisc](https://github.com
 [@santhoshdodo2721](https://github.com/santhoshdodo2721), [@nirtem](https://github.com/nirtem),
 [@d3do-23](https://github.com/d3do-23), [@capivara-research](https://github.com/capivara-research),
 [@Suraj-Siddharudh](https://github.com/Suraj-Siddharudh), [@Ishbarna](https://github.com/Ishbarna),
-[@Taxanehh](https://github.com/Taxanehh), [@Shad0w35](https://github.com/Shad0w35),
+[@chcbz](https://github.com/chcbz), [@Taxanehh](https://github.com/Taxanehh), [@Shad0w35](https://github.com/Shad0w35),
 [@dreamer1eh](https://github.com/dreamer1eh), [@iamharshitgupta](https://github.com/iamharshitgupta),
 [@medamineelhatimi](https://github.com/medamineelhatimi), [@T0x1cG](https://github.com/T0x1cG),
 [@fr1d4yy](https://github.com/fr1d4yy), [@sharma19d](https://github.com/sharma19d),
@@ -275,6 +275,7 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 - **Warnings reach the log ([#1782](https://github.com/InvoicePlane/InvoicePlane/pull/1782)):** CodeIgniter 3's logger has no WARNING level, so `log_message('warning', ...)` was discarded, including blocked SVG uploads and the login, password-reset and cron rate-limit events. `MY_Log` now writes them at the production threshold.
 
 - **"Remove logo" works again (follow-up to [GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf)):** the POST buttons were wrapped in their own form inside the settings form; browsers drop a nested form, so the click saved the settings and the logo stayed. The buttons now post the enclosing form to `remove_logo` with `formaction`. Thanks to [@mattmumford-git](https://github.com/mattmumford-git) for responsible disclosure. ([GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf), [#1792](https://github.com/InvoicePlane/InvoicePlane/pull/1792))
+- **Gateway amounts were rounded into a different integer:** `amount_to_minor_units()` multiplied a float and rounded, so a decimal with more places than the currency's scale was silently turned into another integer (`0.001` at scale 2 became `0`, `19.999` became `2000`), and nothing compared the integer handed to a gateway with the source decimal. The decimal is now read as text and converted exactly, an amount that is not an integer at the scale is refused instead of rounded, and `minor_units_readback_verdict()` compares an integer observed at the handoff with the source decimal at the declared scale (match, differs, or unchecked). Thanks to [@chcbz](https://github.com/chcbz) for reporting this with a reproducible exercise. ([#1907](https://github.com/InvoicePlane/InvoicePlane/pull/1907))
 
 ---
 
