@@ -120,6 +120,9 @@ class MY_Model extends CI_Model
     /** @var array */
     protected $validation_rules;
 
+    /** @var array<string, array<int, string>> the columns of a table by table name, read once by only_known_columns() */
+    private array $known_columns = [];
+
     /**
      * @param string $name
      * @param array  $arguments
@@ -509,7 +512,8 @@ class MY_Model extends CI_Model
         // row from db_array() (whatever the request's own POST fields happen to be) instead of refusing,
         // which is a different and unintended write path, not merely "nothing was saved".
         $had_keys = is_object($db_array) ? get_object_vars($db_array) !== [] : $db_array !== [];
-        $columns  = $this->db->list_fields($this->table);
+        // list_fields() runs a SHOW COLUMNS query on every call, and an invoice with many items saves each one here.
+        $columns = $this->known_columns[$this->table] ??= $this->db->list_fields($this->table);
 
         if (is_object($db_array)) {
             $filtered = new stdClass();
