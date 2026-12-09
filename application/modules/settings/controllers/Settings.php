@@ -32,6 +32,7 @@ class Settings extends Admin_Controller
         $this->load->library('form_validation');
         $this->load->helper('payments_helper');
         $this->load->helper('file_security');
+        $this->load->helper('country');
 
         // Security: Check for SVG logos and display warnings
         $this->check_svg_logos();
@@ -50,6 +51,13 @@ class Settings extends Admin_Controller
         // Save input if request is POSt
         if ($this->input->post('settings')) {
             $settings = $this->input->post('settings');
+
+            $invalid_key = $this->find_invalid_setting($settings, $number_formats);
+            if ($invalid_key !== null) {
+                log_message('error', sprintf('Invalid %s value attempted by user %d', sanitize_for_logging($invalid_key), (int) $this->session->userdata('user_id')));
+                $this->session->set_flashdata('alert_error', trans('invalid_value_for_field'));
+                redirect('settings');
+            }
 
             $settings = $this->handleTaxRateDecimalPlaces($settings);
 
@@ -140,7 +148,7 @@ class Settings extends Admin_Controller
             ];
 
             // Check for invoice logo upload
-            if ($_FILES['invoice_logo']['name']) {
+            if (isset($_FILES['invoice_logo']) && $_FILES['invoice_logo']['name']) {
                 // Security: Check for SVG files before attempting upload
                 $file_extension = mb_strtolower(pathinfo($_FILES['invoice_logo']['name'], PATHINFO_EXTENSION));
                 if ($file_extension === 'svg') {
@@ -165,7 +173,7 @@ class Settings extends Admin_Controller
             }
 
             // Check for login logo upload
-            if ($_FILES['login_logo']['name']) {
+            if (isset($_FILES['login_logo']) && $_FILES['login_logo']['name']) {
                 // Security: Check for SVG files before attempting upload
                 $file_extension = mb_strtolower(pathinfo($_FILES['login_logo']['name'], PATHINFO_EXTENSION));
                 if ($file_extension === 'svg') {
@@ -344,6 +352,103 @@ class Settings extends Admin_Controller
         $this->session->set_flashdata('alert_success', trans($type . '_logo_removed'));
 
         redirect('settings');
+    }
+
+    /**
+     * Server-side allowlist for settings that are echoed into HTML/JS contexts or used to build paths.
+     * Returns the first offending key, or null when the whole batch is acceptable.
+     *
+     * @param array $settings
+     * @param array $number_formats
+     */
+    private function find_invalid_setting(array $settings, array $number_formats): ?string
+    {
+        $is_separator = static fn ($v, bool $required): bool => is_string($v)
+            && preg_match('/^.?\z/su', $v) === 1
+            && ( ! $required || $v !== '')
+            && preg_match('/^[^<>"\'&\\\\\w]?$/u', $v) === 1;
+
+        foreach (['decimal_point' => true, 'thousands_separator' => false] as $key => $required) {
+            if (array_key_exists($key, $settings) && ! $is_separator($settings[$key], $required)) {
+                return $key;
+            }
+        }
+
+        if (array_key_exists('decimal_point', $settings) || array_key_exists('thousands_separator', $settings) || array_key_exists('number_format', $settings)) {
+            [$decimal, $thousands] = $this->effective_separators($settings, $number_formats);
+            if ($decimal !== null && $decimal === $thousands) {
+                return 'decimal_point';
+            }
+        }
+
+        if (array_key_exists('currency_symbol', $settings)
+            && ( ! is_string($settings['currency_symbol'])
+                || preg_match('/^.{0,4}\z/su', $settings['currency_symbol']) !== 1
+                || $settings['currency_symbol'] !== strip_tags($settings['currency_symbol'])
+                || preg_match('/[<>"\'&]/', $settings['currency_symbol']) === 1)) {
+            return 'currency_symbol';
+        }
+
+        if (array_key_exists('date_format', $settings)
+            && ( ! is_string($settings['date_format']) || ! array_key_exists($settings['date_format'], date_formats()))) {
+            return 'date_format';
+        }
+
+        if (array_key_exists('number_format', $settings)
+            && ( ! is_string($settings['number_format']) || ! array_key_exists($settings['number_format'], $number_formats))) {
+            return 'number_format';
+        }
+
+        if (array_key_exists('pdf_watermark', $settings)
+            && ! in_array($settings['pdf_watermark'], ['0', '1'], true)) {
+            return 'pdf_watermark';
+        }
+
+        if (array_key_exists('default_language', $settings)
+            && ( ! is_string($settings['default_language']) || ! in_array($settings['default_language'], get_available_languages(), true))) {
+            return 'default_language';
+        }
+
+        if (array_key_exists('default_country', $settings)
+            && $settings['default_country'] !== ''
+            && ( ! is_string($settings['default_country']) || ! array_key_exists($settings['default_country'], get_country_list('en')))) {
+            return 'default_country';
+        }
+
+        return null;
+    }
+
+    /**
+     * The decimal point and thousands separator the save loop in index() ends up storing for this batch: it applies
+     * the submitted keys in order, and a number_format preset overwrites both separators at the point it is reached.
+     * A separator the batch does not touch keeps its stored value.
+     *
+     * @param array $settings
+     * @param array $number_formats
+     *
+     * @return array{0: null|string, 1: null|string}
+     */
+    private function effective_separators(array $settings, array $number_formats): array
+    {
+        $decimal   = $this->mdl_settings->setting('decimal_point');
+        $thousands = $this->mdl_settings->setting('thousands_separator');
+
+        foreach ($settings as $key => $value) {
+            if ( ! is_string($value)) {
+                continue;
+            }
+
+            if ($key === 'decimal_point') {
+                $decimal = $value;
+            } elseif ($key === 'thousands_separator') {
+                $thousands = $value;
+            } elseif ($key === 'number_format' && array_key_exists($value, $number_formats)) {
+                $decimal   = $number_formats[$value]['decimal_point'];
+                $thousands = $number_formats[$value]['thousands_separator'];
+            }
+        }
+
+        return [$decimal, $thousands];
     }
 
     /**

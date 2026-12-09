@@ -40,8 +40,12 @@ class Response_Model extends Form_Validation_Model
      */
     public function delete($id)
     {
-        parent::delete($id);
+        if (parent::delete($id) === false) {
+            return false;
+        }
 
         $this->session->set_flashdata('alert_success', trans('record_successfully_deleted'));
+
+        return true;
     }
 }

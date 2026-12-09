@@ -256,8 +256,8 @@ class Invoices extends Admin_Controller
             $this->session->set_flashdata('alert_error', trans('invoice_deletion_forbidden'));
         }
 
-        // Redirect to invoice index
-        redirect('invoices/index');
+        // Straight to the list: a second redirect through invoices/index would use up the flash message
+        redirect('invoices/status/all');
     }
 
     /**
