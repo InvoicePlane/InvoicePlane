@@ -52,14 +52,14 @@ class Settings extends Admin_Controller
         if ($this->input->post('settings')) {
             $settings = $this->input->post('settings');
 
-            $settings = $this->handleTaxRateDecimalPlaces($settings);
-
             $invalid_key = $this->find_invalid_setting($settings, $number_formats);
             if ($invalid_key !== null) {
                 log_message('error', sprintf('Invalid %s value attempted by user %d', sanitize_for_logging($invalid_key), (int) $this->session->userdata('user_id')));
                 $this->session->set_flashdata('alert_error', trans('invalid_value_for_field'));
                 redirect('settings');
             }
+
+            $settings = $this->handleTaxRateDecimalPlaces($settings);
 
             // Build array of all settings to save in a single batch operation
             $batch_settings = [];
@@ -374,11 +374,11 @@ class Settings extends Admin_Controller
             }
         }
 
-        $decimal   = $settings['decimal_point'] ?? $this->mdl_settings->setting('decimal_point');
-        $thousands = $settings['thousands_separator'] ?? $this->mdl_settings->setting('thousands_separator');
-        if ((array_key_exists('decimal_point', $settings) || array_key_exists('thousands_separator', $settings))
-            && $decimal !== null && $decimal === $thousands) {
-            return 'decimal_point';
+        if (array_key_exists('decimal_point', $settings) || array_key_exists('thousands_separator', $settings) || array_key_exists('number_format', $settings)) {
+            [$decimal, $thousands] = $this->effective_separators($settings, $number_formats);
+            if ($decimal !== null && $decimal === $thousands) {
+                return 'decimal_point';
+            }
         }
 
         if (array_key_exists('currency_symbol', $settings)
@@ -416,6 +416,39 @@ class Settings extends Admin_Controller
         }
 
         return null;
+    }
+
+    /**
+     * The decimal point and thousands separator the save loop in index() ends up storing for this batch: it applies
+     * the submitted keys in order, and a number_format preset overwrites both separators at the point it is reached.
+     * A separator the batch does not touch keeps its stored value.
+     *
+     * @param array $settings
+     * @param array $number_formats
+     *
+     * @return array{0: null|string, 1: null|string}
+     */
+    private function effective_separators(array $settings, array $number_formats): array
+    {
+        $decimal   = $this->mdl_settings->setting('decimal_point');
+        $thousands = $this->mdl_settings->setting('thousands_separator');
+
+        foreach ($settings as $key => $value) {
+            if ( ! is_string($value)) {
+                continue;
+            }
+
+            if ($key === 'decimal_point') {
+                $decimal = $value;
+            } elseif ($key === 'thousands_separator') {
+                $thousands = $value;
+            } elseif ($key === 'number_format' && array_key_exists($value, $number_formats)) {
+                $decimal   = $number_formats[$value]['decimal_point'];
+                $thousands = $number_formats[$value]['thousands_separator'];
+            }
+        }
+
+        return [$decimal, $thousands];
     }
 
     /**
