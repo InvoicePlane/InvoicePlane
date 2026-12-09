@@ -31,7 +31,7 @@ runs any pending database migrations automatically on startup.
 | `SESS_EXPIRATION` | `864000` | Session lifetime in seconds (0 = expire on browser close) |
 | `SESS_MATCH_IP` | `true` | Tie sessions to the client IP address |
 | `SESS_REGENERATE_DESTROY` | `true` | Destroy the old session file on ID regeneration (prevents session fixation) |
-| `COOKIE_SECURE` | `false` | Send cookies only over HTTPS — set to `true` on HTTPS-only deployments |
+| `COOKIE_SECURE` | `true` | Send the session and CSRF cookies only over HTTPS. Set to `false` only when the container is served over plain HTTP (a browser does not send a `Secure` cookie over HTTP, so nobody could log in). The image rewrites `ipconfig.php` on every start, so this variable is the way to change it |
 | `X_FRAME_OPTIONS` | `SAMEORIGIN` | Value for the `X-Frame-Options` response header |
 | `ENABLE_X_CONTENT_TYPE_OPTIONS` | `true` | Send the `X-Content-Type-Options: nosniff` header |
 | `LEGACY_CALCULATION` | `false` | Use the classic (pre-1.6.3) tax/discount calculation mode. Required `false` for valid e-invoice XML. |

@@ -431,15 +431,23 @@ class Mdl_Setup extends CI_Model
         $this->load->helper('sql');
         $commands = split_sql_statements($contents);
 
-        foreach ($commands as $command) {
-            $this->db->db_debug = IP_DEBUG;
+        // The runner collects the errors itself. With db_debug on (it used to follow ENABLE_DEBUG),
+        // CodeIgniter ends the request at the first failing statement: the file is never recorded
+        // in ip_versions, so every retry stops at the same statement and setup cannot be finished.
+        $previous_db_debug  = $this->db->db_debug;
+        $this->db->db_debug = false;
 
-            $this->db->query($command . ';');
+        try {
+            foreach ($commands as $command) {
+                $this->db->query($command . ';');
 
-            $error = $this->db->error();
-            if ($error['code'] !== 0) {
-                $this->errors[] = $error['message'];
+                $error = $this->db->error();
+                if ($error['code'] !== 0) {
+                    $this->errors[] = $error['message'];
+                }
             }
+        } finally {
+            $this->db->db_debug = $previous_db_debug;
         }
     }
 

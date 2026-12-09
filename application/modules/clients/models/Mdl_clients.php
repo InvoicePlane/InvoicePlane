@@ -79,7 +79,8 @@ class Mdl_Clients extends Response_Model
             ],
             'client_country' => [
                 'field' => 'client_country',
-                'rules' => 'trim',
+                'label' => trans('country'),
+                'rules' => 'trim|callback_validate_country',
             ],
             'client_phone' => [
                 'field' => 'client_phone',
@@ -206,6 +207,30 @@ class Mdl_Clients extends Response_Model
         // Validate using the helper function
         if ( ! is_valid_xml_config_id($version)) {
             $this->form_validation->set_message('validate_einvoicing_version', trans('einvoicing_version_invalid'));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The form offers a fixed list of country codes; anything else is not a country.
+     *
+     * @param string $country
+     *
+     * @return bool
+     */
+    public function validate_country($country)
+    {
+        if ($country === null || $country === '') {
+            return true;
+        }
+
+        $this->load->helper('country');
+
+        if ( ! array_key_exists((string) $country, get_country_list(trans('cldr')))) {
+            $this->form_validation->set_message('validate_country', trans('country') . ': ' . trans('invalid_value_for_field'));
 
             return false;
         }
