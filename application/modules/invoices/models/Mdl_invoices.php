@@ -81,6 +81,7 @@ class Mdl_Invoices extends Response_Model
             ip_users.user_language,
             ip_users.user_subscribernumber,
             ip_users.user_iban,
+            ip_users.user_creditor_id,
             ip_users.user_gln,
             ip_users.user_rcc,
             ip_users.user_bank,
@@ -88,6 +89,7 @@ class Mdl_Invoices extends Response_Model
             ip_users.user_remittance_text,
             ip_users.user_invoicing_contact,
             ip_clients.*,
+            ip_payment_methods.payment_method_typecode,
             ip_invoice_sumex.*,
             ip_invoice_amounts.invoice_amount_id,
             IFnull(ip_invoice_amounts.invoice_item_subtotal, '0.00') AS invoice_item_subtotal,
@@ -135,6 +137,7 @@ class Mdl_Invoices extends Response_Model
     {
         $this->db->join('ip_clients', 'ip_clients.client_id = ip_invoices.client_id');
         $this->db->join('ip_users', 'ip_users.user_id = ip_invoices.user_id');
+        $this->db->join('ip_payment_methods', 'ip_payment_methods.payment_method_id = ip_invoices.payment_method', 'left');
         $this->db->join('ip_invoice_amounts', 'ip_invoice_amounts.invoice_id = ip_invoices.invoice_id', 'left');
         $this->db->join('ip_invoice_sumex', 'sumex_invoice = ip_invoices.invoice_id', 'left');
         $this->db->join('ip_quotes', 'ip_quotes.invoice_id = ip_invoices.invoice_id', 'left');
