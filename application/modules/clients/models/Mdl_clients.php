@@ -118,6 +118,10 @@ class Mdl_Clients extends Response_Model
             'client_einvoicing_active' => [
                 'field' => 'client_einvoicing_active',
             ],
+            'client_iban' => [
+                'field' => 'client_iban',
+                'rules' => 'trim',
+            ],
             // SUMEX
             'client_birthdate' => [
                 'field' => 'client_birthdate',
