@@ -12,7 +12,7 @@
 
     // Build SDK components and URL
     const SDK_COMPONENTS = config.advEnabled ? 'buttons,card-fields' : 'buttons';
-    const sdkBase = `https://www.paypal.com/sdk/js?client-id=${config.clientId}&currency=${config.currency}&intent=capture&components=${SDK_COMPONENTS}`;
+    const sdkBase = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(config.clientId)}&currency=${encodeURIComponent(config.currency)}&intent=capture&components=${SDK_COMPONENTS}`;
     const sdkUrl = config.venmoEnabled ? (sdkBase + '&enable-funding=venmo') : sdkBase;
 
     // Error parsing and handling functions
@@ -232,6 +232,16 @@
         });
     }
 
+    function showSdkError() {
+        const container = document.getElementById('paypal-buttons');
+        if (!container) return;
+
+        const alert = document.createElement('div');
+        alert.className = 'alert alert-danger';
+        alert.textContent = config.sdkErrorMessage || 'PayPal could not be loaded.';
+        container.appendChild(alert);
+    }
+
     function initPayPal() {
         // Standard PayPal buttons
         paypal.Buttons({
@@ -306,11 +316,17 @@
     }
 
     // Load PayPal SDK and initialize
+    if (!config.clientId || !config.currency) {
+        showSdkError();
+        return;
+    }
+
     $.ajax({
         url: sdkUrl,
         dataType: "script",
         cache: true,
-        success: initPayPal
+        success: initPayPal,
+        error: showSdkError
     });
 
 })();

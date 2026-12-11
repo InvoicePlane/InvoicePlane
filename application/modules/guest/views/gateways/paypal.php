@@ -62,7 +62,8 @@
         successUrl: <?php echo json_encode(site_url('guest/view/invoice/' . $invoice_url_key), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,
         errorUrl: <?php echo json_encode(site_url('guest/payment_information/form/' . $invoice_url_key . '/paypal'), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,
         csrfTokenName: <?php echo json_encode($this->security->get_csrf_token_name(), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,
-        csrfTokenValue: <?php echo json_encode($this->security->get_csrf_hash(), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>
+        csrfTokenValue: <?php echo json_encode($this->security->get_csrf_hash(), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,
+        sdkErrorMessage: <?php echo json_encode(trans('online_payment_error'), JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>
     };
 </script>
 <script src="<?php _core_asset('js/paypal.js'); ?>"></script>
