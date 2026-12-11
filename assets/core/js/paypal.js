@@ -206,20 +206,39 @@
         }
     }
 
+    // The order endpoints answer 404 to anything but a POST and CodeIgniter answers 403 to a POST without the CSRF token.
+    function post(url) {
+        const body = new URLSearchParams();
+        // With CSRF protection off the page has no token to send.
+        if (config.csrfTokenValue) body.set(config.csrfTokenName, config.csrfTokenValue);
+
+        return fetch(url, { method: 'POST', credentials: 'same-origin', body: body });
+    }
+
+    function createOrder() {
+        return post(config.createOrderUrl)
+            .then(response => response.json())
+            .then(order => {
+                // The token can change with every POST; the capture sends the latest one.
+                if (order.csrf_token) config.csrfTokenValue = order.csrf_token;
+
+                return order.id;
+            });
+    }
+
+    function capturePayment(orderId) {
+        return post(config.capturePaymentUrl + orderId).then(response => {
+            if (!response.ok) throw new Error('Capture failed with HTTP ' + response.status);
+        });
+    }
+
     function initPayPal() {
         // Standard PayPal buttons
         paypal.Buttons({
-            createOrder() {
-                return fetch(config.createOrderUrl, { method: "GET" })
-                    .then(response => response.json())
-                    .then(order => order.id);
-            },
+            createOrder: createOrder,
             onApprove: function(data) {
-                return fetch(config.capturePaymentUrl + data.orderID, { method: 'GET' })
-                    .then(response => {
-                        if (!response.ok) throw new Error('Capture failed with HTTP ' + response.status);
-                        window.location.replace(config.successUrl);
-                    })
+                return capturePayment(data.orderID)
+                    .then(() => window.location.replace(config.successUrl))
                     .catch(err => {
                         console.error('Buttons capture error:', err);
                         window.location.replace(config.errorUrl);
@@ -241,17 +260,10 @@
             }
 
             const cardFields = paypal.CardFields({
-                createOrder() {
-                    return fetch(config.createOrderUrl, { method: 'GET' })
-                        .then(res => res.json())
-                        .then(order => order.id);
-                },
+                createOrder: createOrder,
                 onApprove(data) {
-                    return fetch(config.capturePaymentUrl + data.orderID, { method: 'GET' })
-                        .then(res => {
-                            if (!res.ok) throw new Error('Capture failed with HTTP ' + res.status);
-                            window.location.replace(config.successUrl);
-                        })
+                    return capturePayment(data.orderID)
+                        .then(() => window.location.replace(config.successUrl))
                         .catch(err => {
                             console.error('Capture error:', err);
                             setCardProcessing(false);
