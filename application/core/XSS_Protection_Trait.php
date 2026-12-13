@@ -41,6 +41,11 @@ trait XSS_Protection_Trait
         $bypass_fields = [
             'user_password',      // User password fields need to allow special characters
             'user_passwordv',     // User password verification field
+            // Document numbers are refused by their own save check when they contain markup or
+            // control characters. xss_clean() would rewrite them first ("<script>" -> "[removed]",
+            // "%20" -> " "), so that check never saw the input and a different number was stored.
+            'invoice_number',
+            'quote_number',
         ];
 
         // Fields that require special HTML sanitization (not bypass, but custom handling)
