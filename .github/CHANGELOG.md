@@ -223,8 +223,6 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 
 ### Bug fixes
 
-- **A posted invoice or quote number was changed before it was checked:** the global input filter (`XSS_Protection_Trait::filter_input()`) ran `xss_clean()` on `invoice_number` and `quote_number` before `invoices/ajax/save` and `quotes/ajax/save` validated them. A number with markup was rewritten (`<script>` became `[removed]`), passed the character check and was saved instead of being refused, and `%xx` sequences were decoded (`INV%2026-001` was stored as `INV 26-001`). Both fields now skip that filter, so the save check sees the number as posted and refuses markup and control characters with a validation error. [#1917](https://github.com/InvoicePlane/InvoicePlane/pull/1917)
-
 - **Deleting an invoice or quote item through another document's URL removed the item:** `invoices/ajax/delete_item/<id>` and `quotes/ajax/delete_item/<id>` only checked that the document in the URL exists, then deleted the posted item id whichever document it belonged to, so one invoice's (or quote's) URL could remove a line of another and leave that document's totals stale. The item must now belong to the document named in the URL; any other combination answers `success: 0` and deletes nothing.
 
 - **The online payment log (Payments > Online logs) printed provider responses unescaped:** the driver, response message, reference and id of each `ip_merchant_responses` row went into the table as raw HTML, so a payment provider response containing markup (or script) ran in the browser of the administrator who opened the log. All four columns are now escaped with `htmlsc()`, like the invoice number next to them.
@@ -277,6 +275,8 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 - **Warnings reach the log ([#1782](https://github.com/InvoicePlane/InvoicePlane/pull/1782)):** CodeIgniter 3's logger has no WARNING level, so `log_message('warning', ...)` was discarded, including blocked SVG uploads and the login, password-reset and cron rate-limit events. `MY_Log` now writes them at the production threshold.
 
 - **"Remove logo" works again (follow-up to [GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf)):** the POST buttons were wrapped in their own form inside the settings form; browsers drop a nested form, so the click saved the settings and the logo stayed. The buttons now post the enclosing form to `remove_logo` with `formaction`. Thanks to [@mattmumford-git](https://github.com/mattmumford-git) for responsible disclosure. ([GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf), [#1792](https://github.com/InvoicePlane/InvoicePlane/pull/1792))
+
+- **A posted invoice or quote number was changed before it was checked:** the global input filter (`XSS_Protection_Trait::filter_input()`) ran `xss_clean()` on `invoice_number` and `quote_number` before `invoices/ajax/save` and `quotes/ajax/save` validated them. A number with markup was rewritten (`<script>` became `[removed]`), passed the character check and was saved instead of being refused, and `%xx` sequences were decoded (`INV%2026-001` was stored as `INV 26-001`). Both fields now skip that filter, so the save check sees the number as posted and refuses markup and control characters with a validation error. [#1917](https://github.com/InvoicePlane/InvoicePlane/pull/1917)
 
 ---
 
