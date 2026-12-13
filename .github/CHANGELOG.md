@@ -12,11 +12,11 @@ record *why* and *how*.
 
 ---
 
-## [Unreleased]
+## [1.7.3] - Unreleased
 
 ### Thank you
 
-Thanks to [@1icarus2](https://github.com/1icarus2), [@Iweisc](https://github.com/Iweisc), [@hariprakash6969-create](https://github.com/hariprakash6969-create),
+Thanks to [@0xMoError-22](https://github.com/0xMoError-22), [@1icarus2](https://github.com/1icarus2), [@Iweisc](https://github.com/Iweisc), [@hariprakash6969-create](https://github.com/hariprakash6969-create),
 [@santhoshdodo2721](https://github.com/santhoshdodo2721), [@nirtem](https://github.com/nirtem),
 [@d3do-23](https://github.com/d3do-23), [@capivara-research](https://github.com/capivara-research),
 [@Suraj-Siddharudh](https://github.com/Suraj-Siddharudh), [@Ishbarna](https://github.com/Ishbarna),
@@ -36,6 +36,13 @@ in progress in this release. A special thanks to [@Iweisc](https://github.com/Iw
 reproducible bug reports (payment status, recurring start date and item deletion discount) listed
 under "Bug fixes". A special thanks to [@1icarus2](https://github.com/1icarus2) for the report of the IIS
 exposure and for the URL Rewrite rules that the shipped `web.config` is built on. They also reported the unstyled PDFs after upgrading to 1.7.2, including the root cause in mPDF and the suggestion to read the stylesheets from disk. They also reported the client dropdown search failing on MariaDB with `ONLY_FULL_GROUP_BY` (#1866), with the failing queries, the test failures it causes and the `WHERE` form that fixes it. They also reported the Secure-cookie default that never took effect (#1869), with the root cause in `env_bool()`, the effect per setting and a proof of concept.
+
+Thanks also to [@Viv3kGupt4](https://github.com/Viv3kGupt4), [@iaohkut-from-NightWolf-Team](https://github.com/iaohkut-from-NightWolf-Team), [@follycat](https://github.com/follycat), [@nnin-nnin](https://github.com/nnin-nnin) and
+[@invoke1442](https://github.com/invoke1442), who reported issues fixed in 1.7.2 ([GHSA-9372-vj68-hmc3](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-9372-vj68-hmc3),
+[GHSA-jg68-6mqc-hxcr](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-jg68-6mqc-hxcr),
+[GHSA-45vj-9p52-f8mq](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-45vj-9p52-f8mq),
+[GHSA-wj6q-j965-2w2v](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-wj6q-j965-2w2v))
+and were missing from its release notes.
 
 ### Security Vulnerability Summary
 
@@ -98,8 +105,14 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 | Apache and nginx served every file that exists: the `.git` folder, `composer.json`, the project's `.md` files, `application/`, `vendor/` and other private folders were downloadable without logging in (CWE-552 / CWE-527) | — | [GHSA-83qx-qhxp-crhc](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-83qx-qhxp-crhc), [GHSA-597g-v5cf-ffgj](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-597g-v5cf-ffgj) | [@TianMaXingK](https://github.com/TianMaXingK), [@seyung56-hue](https://github.com/seyung56-hue) | [#1881](https://github.com/InvoicePlane/InvoicePlane/pull/1881) |
 | Stored XSS via an unescaped client country and user name on the public payment page, the client portal and the client pages (CWE-79) | — | [GHSA-mpf2-5f8v-7pv9](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-mpf2-5f8v-7pv9) | [@rise11-2](https://github.com/rise11-2) | [#1898](https://github.com/InvoicePlane/InvoicePlane/pull/1898) |
 | Code execution through the log file: the "No direct script access" line was only written when the log file was created, so an emptied or pre-created `log-<date>.php` ran logged request data as PHP where the web server serves `application/` (CWE-94 / CWE-117) | — | [GHSA-vfpg-5x26-6mfw](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-vfpg-5x26-6mfw) | [@rise11-2](https://github.com/rise11-2) | [#1899](https://github.com/InvoicePlane/InvoicePlane/pull/1899), [#1881](https://github.com/InvoicePlane/InvoicePlane/pull/1881) |
+| Horizontal privilege escalation via email takeover in `Users::form()` | High | [Incomplete Authorization Remediation in Users::form() Enables Primary Administrator Account Takeover](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-77hm-22wp-96wp) | [@0xMoError-22](https://github.com/0xMoError-22) | [#1689](https://github.com/InvoicePlane/InvoicePlane/pull/1689) |
+| Primary-administrator role downgrade via `user_type` (privilege destruction, CWE-269) | High | Same root cause as [GHSA-77hm-22wp-96wp](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-77hm-22wp-96wp) | [@0xMoError-22](https://github.com/0xMoError-22) | [#1697](https://github.com/InvoicePlane/InvoicePlane/pull/1697) |
 
 ### Security fixes
+
+- [#1689](https://github.com/InvoicePlane/InvoicePlane/pull/1689) — **Horizontal privilege escalation via email takeover:** PR #1638 fixed password-change authorization (IDOR), but left the email field unprotected. A secondary administrator (`user_type=1`, `user_id != 1`) could edit the primary administrator's email address through the user form, then use password recovery to take over the account. `Users::form()` now validates that only the primary administrator can edit `user_id=1`, and `user_email` is included in `PRIMARY_ADMIN_LOCKED_FIELDS` (defense-in-depth). Thanks to [@0xMoError-22](https://github.com/0xMoError-22) for the responsible disclosure.
+
+- [#1697](https://github.com/InvoicePlane/InvoicePlane/pull/1697) — **Primary-administrator role downgrade via `user_type` (privilege destruction, CWE-269):** the same missing object-level authorization in `Users::form()` also let a secondary administrator rewrite the primary administrator's `user_type` to `2` (guest / read-only) — destroying the root account's privilege, revoking its sessions, and locking the legitimate owner out. The `user_id=1` isolation guard added for the email fix already closes this vector at the controller. This release hardens it further: the `Mdl_Users::save()` data layer now uses `PRIMARY_ADMIN_LOCKED_FIELDS` to strip privilege- and identity-bearing fields (`user_type`, `user_active`, `user_psalt`, `user_email`, `user_password`) from any write targeting `user_id=1` that does not originate from the primary administrator's own session, and the scattered `user_id == 1` checks in `Users::form()`, `Users::delete()` and `Users::change_password()` are consolidated behind a single `Mdl_Users::is_primary_administrator()` predicate so future mutation paths cannot forget the boundary. Thanks to [@0xMoError-22](https://github.com/0xMoError-22) for the responsible disclosure.
 
 - **A tax row of another invoice or quote could be deleted (CWE-639 / CWE-862):** `Invoices::delete_invoice_tax()` and `Quotes::delete_quote_tax()` deleted the tax row by its id alone and then recalculated the document named in the URL. **Fix:** both check that the row belongs to that invoice or quote and that both ids are plain integers; otherwise the answer is 404 and nothing is deleted or recalculated. Thanks to [@TianMaXingK](https://github.com/TianMaXingK) for responsible disclosure. ([GHSA-97wx-pmp5-gj77](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-97wx-pmp5-gj77), [#1877](https://github.com/InvoicePlane/InvoicePlane/pull/1877))
 
@@ -309,40 +322,12 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 
 - **"Remove logo" works again (follow-up to [GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf)):** the POST buttons were wrapped in their own form inside the settings form; browsers drop a nested form, so the click saved the settings and the logo stayed. The buttons now post the enclosing form to `remove_logo` with `formaction`. Thanks to [@mattmumford-git](https://github.com/mattmumford-git) for responsible disclosure. ([GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf), [#1792](https://github.com/InvoicePlane/InvoicePlane/pull/1792))
 
----
-
-## [1.7.3] - 2026-08-29
-
-### Thank you
-
-Thanks to [@0xMoError-22](https://github.com/0xMoError-22) and [@Suraj-Siddharudh](https://github.com/Suraj-Siddharudh)
-for responsibly disclosing the issues resolved in this release.
-
-Thanks also to [@Viv3kGupt4](https://github.com/Viv3kGupt4), [@iaohkut-from-NightWolf-Team](https://github.com/iaohkut-from-NightWolf-Team), [@follycat](https://github.com/follycat), [@nnin-nnin](https://github.com/nnin-nnin) and
-[@invoke1442](https://github.com/invoke1442), who reported issues fixed in 1.7.2 ([GHSA-9372-vj68-hmc3](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-9372-vj68-hmc3),
-[GHSA-jg68-6mqc-hxcr](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-jg68-6mqc-hxcr),
-[GHSA-45vj-9p52-f8mq](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-45vj-9p52-f8mq),
-[GHSA-wj6q-j965-2w2v](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-wj6q-j965-2w2v))
-and were missing from its release notes.
-
-### Security Vulnerability Summary
-
-| Vulnerability | Severity | Security Advisory (GHSA) | Reported By | Fixed In |
-|---|---|---|---|---|
-| Horizontal privilege escalation via email takeover in `Users::form()` | High | [Incomplete Authorization Remediation in Users::form() Enables Primary Administrator Account Takeover](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-77hm-22wp-96wp) | [@0xMoError-22](https://github.com/0xMoError-22) | [#1689](https://github.com/InvoicePlane/InvoicePlane/pull/1689) |
-| Primary-administrator role downgrade via `user_type` (privilege destruction, CWE-269) | High | Same root cause as [GHSA-77hm-22wp-96wp](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-77hm-22wp-96wp) | [@0xMoError-22](https://github.com/0xMoError-22) | [#1697](https://github.com/InvoicePlane/InvoicePlane/pull/1697) |
-| Stored XSS via `first_day_of_week` setting (JavaScript context injection) | — | [GHSA-x3r7-qm3m-hc48](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-x3r7-qm3m-hc48) | [@Suraj-Siddharudh](https://github.com/Suraj-Siddharudh) | [#1751](https://github.com/InvoicePlane/InvoicePlane/pull/1751) |
-
-### Security fixes
-
-- [#1689](https://github.com/InvoicePlane/InvoicePlane/pull/1689) — **Horizontal privilege escalation via email takeover:** PR #1638 fixed password-change authorization (IDOR), but left the email field unprotected. A secondary administrator (`user_type=1`, `user_id != 1`) could edit the primary administrator's email address through the user form, then use password recovery to take over the account. `Users::form()` now validates that only the primary administrator can edit `user_id=1`, and `user_email` is included in `PRIMARY_ADMIN_LOCKED_FIELDS` (defense-in-depth). Thanks to [@0xMoError-22](https://github.com/0xMoError-22) for the responsible disclosure.
-- [#1697](https://github.com/InvoicePlane/InvoicePlane/pull/1697) — **Primary-administrator role downgrade via `user_type` (privilege destruction, CWE-269):** the same missing object-level authorization in `Users::form()` also let a secondary administrator rewrite the primary administrator's `user_type` to `2` (guest / read-only) — destroying the root account's privilege, revoking its sessions, and locking the legitimate owner out. The `user_id=1` isolation guard added for the email fix already closes this vector at the controller. This release hardens it further: the `Mdl_Users::save()` data layer now uses `PRIMARY_ADMIN_LOCKED_FIELDS` to strip privilege- and identity-bearing fields (`user_type`, `user_active`, `user_psalt`, `user_email`, `user_password`) from any write targeting `user_id=1` that does not originate from the primary administrator's own session, and the scattered `user_id == 1` checks in `Users::form()`, `Users::delete()` and `Users::change_password()` are consolidated behind a single `Mdl_Users::is_primary_administrator()` predicate so future mutation paths cannot forget the boundary. Thanks to [@0xMoError-22](https://github.com/0xMoError-22) for the responsible disclosure.
-
 ### Documentation / configuration
 
 - **Empty `SESS_SAVE_PATH` breaks session startup and stalls the installer — clarified in `ipconfig.php` and the docs:** the `env()` helper treats a set-but-empty variable as a real value, so an `SESS_SAVE_PATH=` line (as previously shipped in `ipconfig.php.example`) makes InvoicePlane force PHP's `session.save_path` to an empty string, overriding any value from `php.ini` / `php-fpm.d` / the vhost. No session can then be written: login fails and manual installs get stuck on `.../setup/language` (setup progress is stored in the session), often with no log output. The `files` session driver logs `mkdir(): Invalid path` and `Configured save path '' is not a directory`. `ipconfig.php.example` now ships the line commented out (so the `sys_get_temp_dir()` fallback applies) with guidance to set an explicit absolute path outside the web root, and a warning against `/tmp` on systemd distros where `PrivateTmp=true` and `systemd-tmpfiles` wipe it. **Existing installs:** edit `ipconfig.php` and either set `SESS_SAVE_PATH` to a real writable directory or remove the empty line. `README.md` and `.github/docs/CONTAINER_DEPLOYMENT.md` updated to match.
 
 ---
+
 
 ## [1.7.2] - 2026-07-17
 
