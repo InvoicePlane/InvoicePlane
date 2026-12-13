@@ -68,6 +68,10 @@ DB_PORT=${DB_PORT_SAFE}
 
 ENCRYPTION_KEY=${ENCRYPTION_KEY_SAFE}
 ENCRYPTION_CIPHER=${ENCRYPTION_CIPHER_SAFE}
+
+# The development stack is served over plain HTTP (http://ivpl.local). A missing COOKIE_SECURE means true, and a
+# browser does not send a Secure cookie over HTTP, so without this line setup and login cannot work.
+COOKIE_SECURE=false
 EOF
 
     # This container runs as root, so a freshly generated file would

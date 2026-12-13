@@ -7,7 +7,7 @@
 
         loadStripe().then(() => {
             $("#fullpage-loader").fadeOut(200);
-        });
+        }).catch(showCheckoutError);
     });
 
     async function loadStripe() {
@@ -22,10 +22,15 @@
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: formData
-            })
-                .then((response) => response.json())
+            });
 
-            return await response.clientSecret;
+            // A refused request (the online payments switch was turned off after this page loaded, the invoice is
+            // gone) is answered with an HTML page, which is not JSON.
+            if (!response.ok) {
+                throw new Error('The checkout session was refused (HTTP ' + response.status + ').');
+            }
+
+            return (await response.json()).clientSecret;
         }
 
         const checkout = await stripe.initEmbeddedCheckout({
@@ -33,5 +38,12 @@
         });
 
         checkout.mount('#stripe-checkout');
+    }
+
+    function showCheckoutError() {
+        $("#fullpage-loader").fadeOut(200);
+        $("#stripe-checkout")
+            .append($('<div class="alert alert-danger">').text(<?php echo json_encode(trans('online_payment_error'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>))
+            .append($('<a class="btn btn-default">').attr('href', <?php echo json_encode(site_url('guest/view/invoice/' . $invoice_url_key), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>).text(<?php echo json_encode(trans('back'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>));
     }
 </script>
