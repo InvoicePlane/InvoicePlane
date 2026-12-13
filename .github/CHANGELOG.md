@@ -318,6 +318,13 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 Thanks to [@0xMoError-22](https://github.com/0xMoError-22) and [@Suraj-Siddharudh](https://github.com/Suraj-Siddharudh)
 for responsibly disclosing the issues resolved in this release.
 
+Thanks also to [@Viv3kGupt4](https://github.com/Viv3kGupt4), [@iaohkut-from-NightWolf-Team](https://github.com/iaohkut-from-NightWolf-Team), [@follycat](https://github.com/follycat), [@nnin-nnin](https://github.com/nnin-nnin) and
+[@invoke1442](https://github.com/invoke1442), who reported issues fixed in 1.7.2 ([GHSA-9372-vj68-hmc3](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-9372-vj68-hmc3),
+[GHSA-jg68-6mqc-hxcr](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-jg68-6mqc-hxcr),
+[GHSA-45vj-9p52-f8mq](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-45vj-9p52-f8mq),
+[GHSA-wj6q-j965-2w2v](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-wj6q-j965-2w2v))
+and were missing from its release notes.
+
 ### Security Vulnerability Summary
 
 | Vulnerability | Severity | Security Advisory (GHSA) | Reported By | Fixed In |
