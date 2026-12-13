@@ -29,6 +29,42 @@ ran without them. From 1.7.3 the documented defaults apply. Check your `ipconfig
 the one the self-contained Docker image writes on every start from its environment variables (`COOKIE_SECURE` defaults to
 `true` there): add the line only if you need to turn the default off.
 
+### Web server rules: copy them into your own configuration
+
+The `htaccess` template and the bundled nginx configuration (`resources/docker/nginx/invoiceplane.conf`) now answer 404
+for the private folders (`application`, `vendor`, `storage`, `resources`, `node_modules`, `tests`, the private `uploads`
+folders), for dot files and folders other than `.well-known` (including `.git`), for the project files, for
+`ipconfig.php` and its copies, and for every PHP file other than `index.php`. The release package now also ships a
+`web.config` for IIS with the same rules.
+
+**Action required:** an upgrade does not change your web server. Apache: replace your `.htaccess` with the new `htaccess`
+(merge any rules of your own). nginx: copy the new `location` blocks into your server block. IIS: use the shipped
+`web.config` (it needs the URL Rewrite module; the blocking rules are on, the clean-URL rule is off until
+you set `REMOVE_INDEXPHP=true`). Then check that `https://<your site>/.git/config`
+and `https://<your site>/ipconfig.php` answer 404.
+
+### New setting: `CSRF_EXPIRE`
+
+The CSRF cookie lifetime used to follow `SESS_EXPIRATION`, so `SESS_EXPIRATION=0` made every form fail with a CSRF
+error. It is now its own setting, `CSRF_EXPIRE` (seconds, default `3600`, must be positive). Nothing to do unless you
+want a different lifetime; `ipconfig.php.example` documents it.
+
+### Password-reset links requested before the upgrade stop working
+
+Reset tokens are now stored as a SHA-256 digest, so a link mailed by 1.7.2 no longer matches. Users who had a reset
+link pending request a new one. The new-password form on the reset page now also requires at least 8 characters.
+
+### Database migration
+
+Run the database upgrade as usual (open `/setup` after replacing the files). `044_1.7.3.sql` adds the
+`ip_payments.payment_external_id` column and its unique index; Stripe and PayPal callbacks failed without it after an
+upgrade to 1.7.x.
+
+### Email template preview renders HTML again
+
+The 1.7.2 note below ("Email template preview now shows plain text") no longer applies: the preview renders the
+template as HTML inside a sandboxed frame in which scripts cannot run. No action is required.
+
 ---
 
 ## Instructions to upgrade to 1.7.2 from 1.7.0 / 1.7.1
