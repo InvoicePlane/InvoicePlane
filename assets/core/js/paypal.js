@@ -226,7 +226,7 @@
 
         if (!response.ok || !order || !order.id) {
             throw new Error(
-                (order && order.error) || 'PayPal order creation failed.'
+                (order && order.error) || config.orderErrorMessage
             );
         }
 
