@@ -75,7 +75,7 @@ class Paypal extends Base_Controller
                 ->set_status_header(500)
                 ->set_content_type('application/json')
                 ->set_output(json_encode([
-                    'error'      => 'Invalid response from payment gateway',
+                    'error'      => trans('online_payment_error'),
                     'csrf_token' => $this->security->get_csrf_hash(),
                 ]));
 
@@ -89,7 +89,7 @@ class Paypal extends Base_Controller
                 ->set_status_header(500)
                 ->set_content_type('application/json')
                 ->set_output(json_encode([
-                    'error'      => 'Invalid response from payment gateway',
+                    'error'      => trans('online_payment_error'),
                     'csrf_token' => $this->security->get_csrf_hash(),
                 ]));
 
