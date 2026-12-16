@@ -215,15 +215,22 @@
         return fetch(url, { method: 'POST', credentials: 'same-origin', body: body });
     }
 
-    function createOrder() {
-        return post(config.createOrderUrl)
-            .then(response => response.json())
-            .then(order => {
-                // The token can change with every POST; the capture sends the latest one.
-                if (order.csrf_token) config.csrfTokenValue = order.csrf_token;
+    async function createOrder() {
+        const response = await post(config.createOrderUrl);
+        const order = await response.json();
 
-                return order.id;
-            });
+        // The token can change with every POST; the capture sends the latest one.
+        if (order && order.csrf_token) {
+            config.csrfTokenValue = order.csrf_token;
+        }
+
+        if (!response.ok || !order || !order.id) {
+            throw new Error(
+                (order && order.error) || 'PayPal order creation failed.'
+            );
+        }
+
+        return order.id;
     }
 
     function capturePayment(orderId) {
