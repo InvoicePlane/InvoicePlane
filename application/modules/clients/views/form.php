@@ -132,6 +132,14 @@ if ($req_einvoicing) {
                     </div>
 
                     <div class="panel-body">
+                        <div class="form-group">
+                            <label for="client_iban"><?php _trans('client_iban'); ?></label>
+
+                            <div class="controls">
+                                <input type="text" name="client_iban" id="client_iban" class="form-control"
+                                       value="<?php echo $this->mdl_clients->form_value('client_iban', true); ?>">
+                            </div>
+                        </div>
 <?php
     if ($xml_templates) {
         if ($client_id) {

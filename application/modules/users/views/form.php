@@ -258,6 +258,12 @@ foreach ($custom_fields['ip_user_custom'] as $custom_field) {
                                            value="<?php echo $this->mdl_users->form_value('user_bic', true); ?>">
                                 </div>
 
+                                <div class="form-group"<?php echo $einvoicingOpt; ?>>
+                                    <label for="user_creditor_id"><?php _trans('user_creditor_id'); ?></label>
+                                    <input type="text" name="user_creditor_id" id="user_creditor_id" class="form-control"
+                                           value="<?php echo $this->mdl_users->form_value('user_creditor_id', true); ?>">
+                                </div>
+
                                 <div class="form-group"><?php echo $qr_code_info; ?>
                                     <label for="user_remittance_text"><?php _trans('user_remittance_text'); ?></label>
                                     <input type="text" name="user_remittance_text" id="user_remittance_text" class="form-control taggable"

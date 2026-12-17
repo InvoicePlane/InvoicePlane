@@ -169,6 +169,10 @@ class Mdl_Users extends Response_Model
                 'field' => 'user_bic',
                 'rules' => 'trim|xss_clean',
             ],
+            'user_creditor_id' => [
+                'field' => 'user_creditor_id',
+                'rules' => 'trim',
+            ],
             'user_remittance_text' => [
                 'field' => 'user_remittance',
                 'rules' => 'trim|xss_clean',

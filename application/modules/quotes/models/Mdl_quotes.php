@@ -90,6 +90,7 @@ class Mdl_Quotes extends Response_Model
             ip_users.user_language,
             ip_users.user_subscribernumber,
             ip_users.user_iban,
+            ip_users.user_creditor_id,
             ip_users.user_gln,
             ip_users.user_rcc,
             ip_users.user_bank,
