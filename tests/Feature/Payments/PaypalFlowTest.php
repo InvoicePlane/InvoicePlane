@@ -19,6 +19,19 @@ class PaypalFlowTest extends AbstractTestCase
     // paypal_create_order
     // -------------------------------------------------------------------------
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Online payments and the PayPal gateway are enabled by default for every
+        // test in this class. Tests that want them disabled set the setting to 0
+        // explicitly in Arrange.
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_currency', 'setting_value' => 'EUR']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
+    }
+
     #[Test]
     public function it_returns_404_for_a_non_post_create_order_request(): void
     {
@@ -163,6 +176,127 @@ class PaypalFlowTest extends AbstractTestCase
         $response2 = $this->post('/guest/gateways/paypal/paypal_create_order/' . $urlKey);
         $json2     = json_decode($response2->body(), true);
         $this->assertArrayHasKey('id', $json2);
+    }
+
+    #[Test]
+    public function it_refuses_create_order_when_online_payments_are_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+        $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
+
+        /* Act */
+        $response = $this->post('/guest/gateways/paypal/paypal_create_order/' . $urlKey);
+
+        /* Assert: gateway disabled globally — no order created, no PayPal call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_create_order_when_the_paypal_gateway_is_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+        $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
+
+        /* Act */
+        $response = $this->post('/guest/gateways/paypal/paypal_create_order/' . $urlKey);
+
+        /* Assert: per-gateway disabled — no order created, no PayPal call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_create_order_when_the_invoice_payment_method_does_not_match_the_gateway(): void
+    {
+        /* Arrange: gateway accepts only payment method 1, invoice uses payment method 2 */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
+        $invoiceId = $this->seedPayableInvoice([], ['invoice_balance' => '50.00']);
+        $this->databaseUpdate('ip_invoices', ['payment_method' => 2], ['invoice_id' => $invoiceId]);
+        $urlKey = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
+        $this->mockPaypal([]);
+
+        /* Act */
+        $response = $this->post('/guest/gateways/paypal/paypal_create_order/' . $urlKey);
+
+        /* Assert: payment method mismatch — no order created, no PayPal call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_capture_payment_when_online_payments_are_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+        $this->mockPaypal([
+            $this->authResponse(),
+            $this->orderDetailsResponse($invoiceId, '50.00'),
+        ]);
+
+        /* Act */
+        $response = $this->post('/guest/gateways/paypal/paypal_capture_payment/ORDER1');
+
+        /* Assert: no payment recorded, no PayPal capture call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_payments', ['invoice_id' => $invoiceId]);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_capture_payment_when_the_paypal_gateway_is_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+        $this->mockPaypal([
+            $this->authResponse(),
+            $this->orderDetailsResponse($invoiceId, '50.00'),
+        ]);
+
+        /* Act */
+        $response = $this->post('/guest/gateways/paypal/paypal_capture_payment/ORDER1');
+
+        /* Assert: no payment recorded, no PayPal capture call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_payments', ['invoice_id' => $invoiceId]);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_records_test_mode_settlement_when_both_test_mode_and_gateway_are_enabled(): void
+    {
+        /* Arrange: test mode on AND gateway enabled — test settlement is allowed */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_testMode', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_currency', 'setting_value' => 'EUR']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
+        $invoiceId = $this->seedPayableInvoice();
+        $paymentCountBefore = $this->databaseCount('ip_payments');
+
+        $this->mockPaypal([
+            $this->authResponse(),
+            $this->orderDetailsResponse($invoiceId, '50.00'),
+            $this->captureResponse(['invoice_id' => $invoiceId, 'amount' => '50.00', 'capture_id' => 'CAP-TEST-OK'], 'COMPLETED'),
+        ]);
+
+        /* Act */
+        $response = $this->post('/guest/gateways/paypal/paypal_capture_payment/ORDER1');
+
+        /* Assert: test-mode settlement recorded because both are explicitly enabled */
+        $this->assertTrue($response->isRedirect() || $response->statusCode() === 200);
+        $this->assertDatabaseHas('ip_payments', ['invoice_id' => $invoiceId, 'payment_external_id' => 'CAP-TEST-OK']);
+        $this->assertSame($paymentCountBefore + 1, $this->databaseCount('ip_payments'));
     }
 
     #[Test]

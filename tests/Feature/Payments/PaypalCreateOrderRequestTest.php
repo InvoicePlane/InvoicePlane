@@ -23,6 +23,10 @@ final class PaypalCreateOrderRequestTest extends AbstractTestCase
         $file = tempnam(sys_get_temp_dir(), 'paypal-create-');
         self::assertNotFalse($file);
         $this->captureFile = $file;
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_currency', 'setting_value' => 'EUR']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
     }
 
     protected function tearDown(): void

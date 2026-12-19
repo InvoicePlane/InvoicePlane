@@ -33,6 +33,14 @@ class StripeFlowTest extends AbstractTestCase
         require_once ROOT_PATH . '/application/libraries/Cryptor.php';
         $ciphertext = Cryptor::Encrypt('sk_test_fake_key', self::ENCRYPTION_KEY);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_apiKey', 'setting_value' => $ciphertext]);
+
+        // Online payments and the Stripe gateway are enabled by default for every
+        // test in this class. Tests that want them disabled set the setting to 0
+        // explicitly in Arrange.
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_currency', 'setting_value' => 'EUR']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_payment_method', 'setting_value' => '1']);
     }
 
     protected function tearDown(): void
@@ -228,7 +236,7 @@ class StripeFlowTest extends AbstractTestCase
     public function it_sends_a_jpy_invoice_total_as_100_minor_units_to_stripe_checkout(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_currency', 'setting_value' => 'JPY']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => 'JPY'], ['setting_key' => 'gateway_stripe_currency']);
         $invoiceId   = $this->seedPayableInvoice([], ['invoice_balance' => '100.00']);
         $urlKey      = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
         $captureFile = tempnam(sys_get_temp_dir(), 'stripe-request-');
@@ -632,6 +640,71 @@ class StripeFlowTest extends AbstractTestCase
         $response3 = $this->get('/guest/gateways/stripe/callback/cs_evil.payload:1');
         self::assertTrue($response3->isRedirect());
         self::assertSame('', file_get_contents($captureFile));
+    }
+
+    #[Test]
+    public function it_refuses_create_checkout_session_when_online_payments_are_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+        $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
+
+        /* Act */
+        $response = $this->post('/guest/gateways/stripe/create_checkout_session/' . $urlKey);
+
+        /* Assert: gateway disabled globally — no checkout session created, no Stripe call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_create_checkout_session_when_the_stripe_gateway_is_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+        $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
+
+        /* Act */
+        $response = $this->post('/guest/gateways/stripe/create_checkout_session/' . $urlKey);
+
+        /* Assert: per-gateway disabled — no checkout session created, no Stripe call */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_callback_when_online_payments_are_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+
+        /* Act */
+        $response = $this->get('/guest/gateways/stripe/callback/cs_test_disabled_global');
+
+        /* Assert: no payment recorded */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_payments', ['invoice_id' => $invoiceId]);
+        $this->assertDatabaseMissing('ip_merchant_responses', ['invoice_id' => $invoiceId]);
+    }
+
+    #[Test]
+    public function it_refuses_callback_when_the_stripe_gateway_is_disabled(): void
+    {
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '0']);
+        $invoiceId = $this->seedPayableInvoice();
+
+        /* Act */
+        $response = $this->get('/guest/gateways/stripe/callback/cs_test_disabled_gw');
+
+        /* Assert: no payment recorded */
+        $this->assertResponseStatusCode($response, 404);
+        $this->assertDatabaseMissing('ip_payments', ['invoice_id' => $invoiceId]);
     }
 
     protected function seedPayableInvoice(array $overrides = [], array $amountOverrides = []): int

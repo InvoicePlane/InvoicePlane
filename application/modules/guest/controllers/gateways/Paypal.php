@@ -40,6 +40,11 @@ class Paypal extends Base_Controller
             show_404();
         }
 
+        // Refuse to create an order when online payments or this gateway are disabled.
+        if ( ! $this->_gatewayAvailable()) {
+            show_404();
+        }
+
         // Check if the invoice exists and is billable
         $this->load->model('invoices/mdl_invoices');
 
@@ -55,6 +60,14 @@ class Paypal extends Base_Controller
         if ($invoice->invoice_balance <= 0) {
             $this->session->set_userdata('alert_error', lang('invoice_already_paid'));
             redirect(site_url('guest/view/invoice/' . $invoice->invoice_url_key));
+        }
+
+        // Refuse when the invoice's payment method is incompatible with the gateway.
+        $driver_payment_method = (int) get_setting('gateway_paypal_payment_method');
+        if ($driver_payment_method !== 0
+            && (int) $invoice->payment_method !== 0
+            && (int) $invoice->payment_method !== $driver_payment_method) {
+            show_404();
         }
 
         //create the order
@@ -120,6 +133,11 @@ class Paypal extends Base_Controller
     {
         // Require POST request to prevent CSRF attacks
         if ($this->input->method() !== 'post' || $order_id === null) {
+            show_404();
+        }
+
+        // Refuse to capture when online payments or this gateway are disabled.
+        if ( ! $this->_gatewayAvailable()) {
             show_404();
         }
 
@@ -380,6 +398,23 @@ class Paypal extends Base_Controller
             );
             $this->session->keep_flashdata('alert_error');
         }
+    }
+
+    /**
+     * Are online payments globally enabled and is this gateway enabled?
+     *
+     * guest/controllers/Payment_information::form() computes an allowlist of
+     * enabled, payment-method-compatible gateways, but the directly routable
+     * gateway endpoints never repeated that check. This helper closes the gap:
+     * it enforces the global enable_online_payments switch and the per-gateway
+     * enabled flag before any order is created or any capture is recorded.
+     *
+     * @return bool true when online payments and the PayPal gateway are both enabled
+     */
+    private function _gatewayAvailable(): bool
+    {
+        return (int) get_setting('enable_online_payments') === 1
+            && (int) get_setting('gateway_paypal_enabled') === 1;
     }
 
     protected function _create_client(): void

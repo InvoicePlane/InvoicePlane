@@ -43,6 +43,8 @@ final class PaypalCapturePreflightTest extends AbstractTestCase
         $this->paymentsAtStart = $this->databaseCount('ip_payments');
         $this->setSetting('gateway_paypal_currency', 'EUR');
         $this->setSetting('gateway_paypal_payment_method', '1');
+        $this->setSetting('enable_online_payments', '1');
+        $this->setSetting('gateway_paypal_enabled', '1');
     }
 
     protected function tearDown(): void
