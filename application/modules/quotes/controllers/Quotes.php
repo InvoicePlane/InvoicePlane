@@ -204,8 +204,8 @@ class Quotes extends Admin_Controller
         // Delete the quote
         $this->mdl_quotes->delete($quote_id);
 
-        // Redirect to quote index
-        redirect('quotes/index');
+        // Straight to the list: a second redirect through quotes/index would use up the flash message
+        redirect('quotes/status/all');
     }
 
     /**

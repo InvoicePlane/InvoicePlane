@@ -289,7 +289,8 @@ class MY_Model extends CI_Model
     public function delete($id)
     {
         $this->db->where($this->primary_key, $id);
-        $this->db->delete($this->table);
+
+        return $this->db->delete($this->table);
     }
 
     /**
