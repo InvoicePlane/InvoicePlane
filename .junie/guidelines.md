@@ -324,3 +324,18 @@ public function it_blocks_path_traversal(): void
 - [ ] GHSA advisory IDs and reporter handles are sourced from the GitHub Security Advisories page; they are never guessed or inferred.
 - [ ] Reporter column uses linked GitHub handles: `[@handle](https://github.com/handle)`.
 - [ ] GHSA links follow the pattern `https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-xxxx-xxxx-xxxx`.
+
+## Security vulnerability resolution procedure
+
+One vulnerability, one complete, verified change. A vulnerability is **not** completely resolved until all of the following exist:
+
+- **A PR** — tests first (red on the vulnerable code), implementation second (green). Commit messages name the GHSA id. The fork PR carries tests first and the implementation second; the upstream PR carries the implementation only.
+- **A changelog entry** — in `.github/CHANGELOG.md`, credited in the `Thank you` section **and** in the place where the vulnerability is shown (its `Security Vulnerability Summary` table row and its detailed `Security fixes` entry).
+- **Thanks credit** — the reporter's GitHub handle linked as `[@handle](https://github.com/handle)`, in both the `Thank you` section and the vulnerability's detailed entry.
+- **PHPUnit tests** — plain `vendor/bin/phpunit` (no Laravel TestCase), method names `it_<snake_case>` with `#[Test]`, Arrange/Act/Assert — in **all three** branches: `ivpl/xprmt`, `ivpl/testing` and `prep/v180` — **with mutation testing** (hand mutant: replace the guard/condition with `false`/`true`, run only the advisory's tests, expect KILLED; mutants that survive are either a test gap — add a test — or provably equivalent, in which case write down why).
+- **Verification on pure develop** — run the same tests against upstream/develop's `application/` with `tests/Support/develop-check.sh`; one test must fail when the guard is deleted, and one must show the feature still works afterwards (positive control).
+- **Replace, don't stack** — if an upstream PR for the advisory fails the tests, replace it with a complete change (list the failing cases) rather than stacking a follow-up PR on top.
+
+PR numbers move in lockstep between upstream and fork: read the latest number on both repositories first, open the pair back to back, and never open a second PR on one side while the other lags.
+
+A vulnerability without a PR is **not** a completely resolved vulnerability.
