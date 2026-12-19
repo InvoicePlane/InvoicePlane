@@ -40,6 +40,11 @@ class Paypal extends Base_Controller
             show_404();
         }
 
+        // Refuse to create an order when online payments or this gateway are disabled.
+        if ( ! $this->_gatewayAvailable()) {
+            show_404();
+        }
+
         // Check if the invoice exists and is billable
         $this->load->model('invoices/mdl_invoices');
 
@@ -120,6 +125,11 @@ class Paypal extends Base_Controller
     {
         // Require POST request to prevent CSRF attacks
         if ($this->input->method() !== 'post' || $order_id === null) {
+            show_404();
+        }
+
+        // Refuse to capture when online payments or this gateway are disabled.
+        if ( ! $this->_gatewayAvailable()) {
             show_404();
         }
 
@@ -263,7 +273,6 @@ class Paypal extends Base_Controller
                             }
                         }
                     }
-
                 }
 
                 if ( ! $settled) {
@@ -304,7 +313,7 @@ class Paypal extends Base_Controller
                         'merchant_response'            => 'PENDING - awaiting settlement',
                         // The capture id is what PayPal reports when the pending capture settles or
                         // is denied, so without it the row cannot be reconciled later.
-                        'merchant_response_reference'  => 'Resource ID:' . $paypal_object->id . ($capture_id ? ', Capture ID:' . $capture_id : ''),
+                        'merchant_response_reference' => 'Resource ID:' . $paypal_object->id . ($capture_id ? ', Capture ID:' . $capture_id : ''),
                     ]);
                 }
 
@@ -393,6 +402,23 @@ class Paypal extends Base_Controller
             'client_secret' => $this->crypt->decode(get_setting('gateway_paypal_clientSecret')),
             'demo'          => get_setting('gateway_paypal_testMode') == 1,
         ], 'lib_paypal');
+    }
+
+    /**
+     * Are online payments globally enabled and is this gateway enabled?
+     *
+     * guest/controllers/Payment_information::form() computes an allowlist of
+     * enabled, payment-method-compatible gateways, but the directly routable
+     * gateway endpoints never repeated that check. This helper closes the gap:
+     * it enforces the global enable_online_payments switch and the per-gateway
+     * enabled flag before any order is created or any capture is recorded.
+     *
+     * @return bool true when online payments and the PayPal gateway are both enabled
+     */
+    private function _gatewayAvailable(): bool
+    {
+        return (int) get_setting('enable_online_payments') === 1
+            && (int) get_setting('gateway_paypal_enabled') === 1;
     }
 
     /**

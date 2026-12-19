@@ -314,6 +314,13 @@ class View extends Base_Controller
             show_error(trans('guest_account_denied'), 403);
         }
 
+        // Re-validate the session against the authoritative ip_users record on every
+        // request: active flag, role and password fingerprint. A password change or
+        // reset must end this session, the same way User_Controller/Guest_Controller
+        // do for every other guest-facing action.
+        $this->load->helper('ip_security');
+        revalidate_user_session('2');
+
         $this->load->model('quotes/mdl_quotes');
         $this->load->model('user_clients/mdl_user_clients');
 
