@@ -160,7 +160,7 @@ function session_credential_fingerprint(string $password_hash): string
  */
 function revalidate_user_session(string $required_type): void
 {
-    $CI =& get_instance();
+    $CI = & get_instance();
 
     $user_id = $CI->session->userdata('user_id');
 

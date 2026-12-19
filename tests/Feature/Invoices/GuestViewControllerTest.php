@@ -245,8 +245,8 @@ class GuestViewControllerTest extends AbstractTestCase
     public function it_refuses_approve_quote_after_the_guest_password_was_changed(): void
     {
         /* Arrange: a guest session bound to password hash A, then the password is changed to B */
-        $clientId   = $this->seedClient();
-        $urlKey     = 'revoke-approve-' . bin2hex(random_bytes(4));
+        $clientId = $this->seedClient();
+        $urlKey   = 'revoke-approve-' . bin2hex(random_bytes(4));
         $this->seedQuote($clientId, ['quote_url_key' => $urlKey, 'quote_status_id' => 2]);
         $guestUserId = $this->actingAsGuestUser($clientId);
 
@@ -268,8 +268,8 @@ class GuestViewControllerTest extends AbstractTestCase
     public function it_refuses_reject_quote_after_the_guest_password_was_changed(): void
     {
         /* Arrange: a guest session bound to password hash A, then the password is changed to B */
-        $clientId   = $this->seedClient();
-        $urlKey     = 'revoke-reject-' . bin2hex(random_bytes(4));
+        $clientId = $this->seedClient();
+        $urlKey   = 'revoke-reject-' . bin2hex(random_bytes(4));
         $this->seedQuote($clientId, ['quote_url_key' => $urlKey, 'quote_status_id' => 2]);
         $guestUserId = $this->actingAsGuestUser($clientId);
 

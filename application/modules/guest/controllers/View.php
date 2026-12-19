@@ -330,9 +330,9 @@ class View extends Base_Controller
 
         // Get guest user's assigned clients
         $user_clients_result = $this->mdl_user_clients->assigned_to($this->session->userdata('user_id'))->get()->result();
-        file_put_contents('/tmp/view_debug.log', "DEBUG validate: user_clients_count=" . count($user_clients_result) . " user_id=" . $this->session->userdata('user_id') . "\n", FILE_APPEND);
-        fwrite(STDERR, "DEBUG validate: user_clients_count=" . count($user_clients_result) . "\n");
-        $user_clients        = [];
+        file_put_contents('/tmp/view_debug.log', 'DEBUG validate: user_clients_count=' . count($user_clients_result) . ' user_id=' . $this->session->userdata('user_id') . "\n", FILE_APPEND);
+        fwrite(STDERR, 'DEBUG validate: user_clients_count=' . count($user_clients_result) . "\n");
+        $user_clients = [];
         foreach ($user_clients_result as $user_client) {
             $user_clients[$user_client->client_id] = $user_client->client_id;
         }

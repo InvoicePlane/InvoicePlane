@@ -400,6 +400,18 @@ class Paypal extends Base_Controller
         }
     }
 
+    protected function _create_client(): void
+    {
+        $this->load->library('crypt');
+
+        //load the REST API consumer library
+        $this->load->library('gateways/PaypalLib', [
+            'client_id'     => get_setting('gateway_paypal_clientId'),
+            'client_secret' => $this->crypt->decode(get_setting('gateway_paypal_clientSecret')),
+            'demo'          => get_setting('gateway_paypal_testMode') == 1,
+        ], 'lib_paypal');
+    }
+
     /**
      * Are online payments globally enabled and is this gateway enabled?
      *
@@ -415,18 +427,6 @@ class Paypal extends Base_Controller
     {
         return (int) get_setting('enable_online_payments') === 1
             && (int) get_setting('gateway_paypal_enabled') === 1;
-    }
-
-    protected function _create_client(): void
-    {
-        $this->load->library('crypt');
-
-        //load the REST API consumer library
-        $this->load->library('gateways/PaypalLib', [
-            'client_id'     => get_setting('gateway_paypal_clientId'),
-            'client_secret' => $this->crypt->decode(get_setting('gateway_paypal_clientSecret')),
-            'demo'          => get_setting('gateway_paypal_testMode') == 1,
-        ], 'lib_paypal');
     }
 
     /**
