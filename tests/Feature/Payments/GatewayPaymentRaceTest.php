@@ -41,8 +41,11 @@ class GatewayPaymentRaceTest extends AbstractTestCase
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_currency', 'setting_value' => 'EUR']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'enable_online_payments']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'gateway_paypal_enabled']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'gateway_stripe_enabled']);
     }
 
     #[Test]

@@ -25,11 +25,16 @@ class PaypalFlowTest extends AbstractTestCase
 
         // Online payments and the PayPal gateway are enabled by default for every
         // test in this class. Tests that want them disabled set the setting to 0
-        // explicitly in Arrange.
+        // explicitly in Arrange. Use InsertOrIgnore + Update so the value is
+        // guaranteed regardless of state left by earlier tests.
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'enable_online_payments']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'gateway_paypal_enabled']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_currency', 'setting_value' => 'EUR']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => 'EUR'], ['setting_key' => 'gateway_paypal_currency']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'gateway_paypal_payment_method']);
     }
 
     #[Test]
@@ -182,7 +187,7 @@ class PaypalFlowTest extends AbstractTestCase
     public function it_refuses_create_order_when_online_payments_are_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'enable_online_payments']);
         $invoiceId = $this->seedPayableInvoice();
         $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
 
@@ -198,8 +203,7 @@ class PaypalFlowTest extends AbstractTestCase
     public function it_refuses_create_order_when_the_paypal_gateway_is_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'gateway_paypal_enabled']);
         $invoiceId = $this->seedPayableInvoice();
         $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
 
@@ -235,7 +239,7 @@ class PaypalFlowTest extends AbstractTestCase
     public function it_refuses_capture_payment_when_online_payments_are_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'enable_online_payments']);
         $invoiceId = $this->seedPayableInvoice();
         $this->mockPaypal([
             $this->authResponse(),
@@ -255,8 +259,7 @@ class PaypalFlowTest extends AbstractTestCase
     public function it_refuses_capture_payment_when_the_paypal_gateway_is_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'gateway_paypal_enabled']);
         $invoiceId = $this->seedPayableInvoice();
         $this->mockPaypal([
             $this->authResponse(),
@@ -281,6 +284,8 @@ class PaypalFlowTest extends AbstractTestCase
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_testMode', 'setting_value' => '1']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_currency', 'setting_value' => 'EUR']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_payment_method', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_paypal_enabled', 'setting_value' => '1']);
         $invoiceId          = $this->seedPayableInvoice();
         $paymentCountBefore = $this->databaseCount('ip_payments');
 

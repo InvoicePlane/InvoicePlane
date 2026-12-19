@@ -36,11 +36,16 @@ class StripeFlowTest extends AbstractTestCase
 
         // Online payments and the Stripe gateway are enabled by default for every
         // test in this class. Tests that want them disabled set the setting to 0
-        // explicitly in Arrange.
+        // explicitly in Arrange. Use InsertOrIgnore + Update so the value is
+        // guaranteed regardless of state left by earlier tests.
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'enable_online_payments']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'gateway_stripe_enabled']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_currency', 'setting_value' => 'EUR']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => 'EUR'], ['setting_key' => 'gateway_stripe_currency']);
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_payment_method', 'setting_value' => '1']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '1'], ['setting_key' => 'gateway_stripe_payment_method']);
     }
 
     protected function tearDown(): void
@@ -646,7 +651,7 @@ class StripeFlowTest extends AbstractTestCase
     public function it_refuses_create_checkout_session_when_online_payments_are_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'enable_online_payments']);
         $invoiceId = $this->seedPayableInvoice();
         $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
 
@@ -662,8 +667,7 @@ class StripeFlowTest extends AbstractTestCase
     public function it_refuses_create_checkout_session_when_the_stripe_gateway_is_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'gateway_stripe_enabled']);
         $invoiceId = $this->seedPayableInvoice();
         $urlKey    = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId])['invoice_url_key'];
 
@@ -679,7 +683,7 @@ class StripeFlowTest extends AbstractTestCase
     public function it_refuses_callback_when_online_payments_are_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'enable_online_payments']);
         $invoiceId = $this->seedPayableInvoice();
 
         /* Act */
@@ -695,8 +699,7 @@ class StripeFlowTest extends AbstractTestCase
     public function it_refuses_callback_when_the_stripe_gateway_is_disabled(): void
     {
         /* Arrange */
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'enable_online_payments', 'setting_value' => '1']);
-        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'gateway_stripe_enabled', 'setting_value' => '0']);
+        $this->databaseUpdate('ip_settings', ['setting_value' => '0'], ['setting_key' => 'gateway_stripe_enabled']);
         $invoiceId = $this->seedPayableInvoice();
 
         /* Act */
