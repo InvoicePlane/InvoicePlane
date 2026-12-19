@@ -57,6 +57,8 @@ A vulnerability without a PR is **not** a completely resolved vulnerability.
 - Follow Arrange / Act / Assert pattern.
 - Run with `vendor/bin/phpunit`.
 
+**Docker test gotcha:** the PHPUnit parent connects to MariaDB via `DB_*` env vars, but the request subprocess connects via `ipconfig.php` (it unsets `DB_*`). If `DB_DATABASE` in your `docker exec -e` does **not** match `ipconfig.php`, parent and child hit different databases and the child never sees the parent's inserts. Always set `DB_DATABASE` to the same value as `ipconfig.php` (e.g. `invoiceplane_ivpl173_test` for ivpl173, `invoiceplane_xprmt_test` for ivpl-xprmt).
+
 ## GitHub Actions
 
 | Workflow | Purpose |

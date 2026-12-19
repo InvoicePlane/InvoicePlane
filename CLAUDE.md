@@ -78,6 +78,8 @@ vendor/bin/phpstan analyse    # static analysis
 
 **CRITICAL:** `php -l` must be run before any push to prevent parse errors in GitHub Actions. The workflow `.github/workflows/php-lint.yml` will block commits with syntax errors, so catch them locally first. This catches issues like embedded `<?php` tags in comments that confuse the lexer.
 
+**CRITICAL Docker test gotcha:** the PHPUnit parent process connects to MariaDB using the `DB_*` environment variables you pass to `docker exec`, but the request subprocess (which performs the actual HTTP request) connects using `ipconfig.php` — it deliberately unsets `DB_*` so ipconfig is the single source of truth. If `DB_DATABASE` in your `docker exec -e` does **not** match `ipconfig.php`'s `DB_DATABASE`, parent and child hit **different databases**, and the child never sees the parent's inserts (silently passing or failing assertions). Always set `DB_DATABASE` to the same value as `ipconfig.php` (e.g. `invoiceplane_ivpl173_test` for ivpl173, `invoiceplane_xprmt_test` for ivpl-xprmt).
+
 Tests live in `tests/`. Use plain `\PHPUnit\Framework\TestCase` — no Laravel `TestCase`.
 
 ### Where a new test goes: the class is named after the code, never after the bug
