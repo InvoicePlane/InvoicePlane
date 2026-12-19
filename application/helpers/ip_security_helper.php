@@ -146,6 +146,64 @@ function session_credential_fingerprint(string $password_hash): string
     return hash_hmac('sha256', $password_hash, (string) config_item('encryption_key'));
 }
 
+/**
+ * Re-read the acting user's role, active flag and password fingerprint from the
+ * database and revoke the session when it no longer matches.
+ *
+ * Guest-facing controllers that extend Base_Controller directly (e.g. View) do not
+ * pass through User_Controller/Guest_Controller, so they never revalidate the session
+ * against the authoritative ip_users record. A password change or reset would otherwise
+ * leave the old session authorised. This helper is the shared check used by
+ * User_Controller and by any controller that needs the same guarantee.
+ *
+ * @param string $required_type The user_type the session must hold (e.g. '2' for guest)
+ */
+function revalidate_user_session(string $required_type): void
+{
+    $CI =& get_instance();
+
+    $user_id = $CI->session->userdata('user_id');
+
+    $current = null;
+    if ($user_id) {
+        $current = $CI->db
+            ->select('user_type, user_active, user_password')
+            ->where('user_id', $user_id)
+            ->get('ip_users')
+            ->row();
+    }
+
+    if ( ! $current
+        || (int) $current->user_active !== 1
+        || (string) $current->user_type !== $required_type
+    ) {
+        session_destroy();
+        redirect('sessions/login');
+
+        return;
+    }
+
+    // A password change or reset ends every session created with the old password.
+    $CI->load->helper('ip_security');
+    $fingerprint         = session_credential_fingerprint((string) $current->user_password);
+    $session_fingerprint = (string) $CI->session->userdata('user_credential');
+
+    if ($session_fingerprint === '') {
+        // Session created before fingerprints existed: bind it to the current password once.
+        $CI->session->set_userdata('user_credential', $fingerprint);
+    } elseif ( ! hash_equals($fingerprint, $session_fingerprint)) {
+        session_destroy();
+        redirect('sessions/login');
+
+        return;
+    }
+
+    // Keep the session role in sync with the authoritative database value.
+    if ((string) $CI->session->userdata('user_type') !== (string) $current->user_type) {
+        $CI->session->set_userdata('user_type', $current->user_type);
+    }
+}
+
 if ( ! function_exists('security_frame_headers')) {
     /**
      * The clickjacking headers, derived from X_FRAME_OPTIONS.
