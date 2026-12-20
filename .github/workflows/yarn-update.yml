@@ -12,15 +12,14 @@ on:
           - patch-minor
           - all-latest
         default: 'security-updates'
-  schedule:
-    - cron: '0 10 * * 1'
 
 permissions:
   contents: write
   pull-requests: write
 
-# Requires a PAT secret named PAT_TOKEN with repo and workflow scopes to open pull requests.
-# https://github.com/settings/tokens
+# The pull request is opened with the PAT_TOKEN secret when it is set, so that the other workflows run on it.
+# Without that secret the workflow token is used, which needs "Allow GitHub Actions to create and approve pull
+# requests" in the repository settings, and the checks then have to be started by hand.
 
 jobs:
   update:
@@ -32,6 +31,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          token: ${{ secrets.PAT_TOKEN || github.token }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -46,9 +46,7 @@ jobs:
         run: yarn audit --json > audit-report.json || true
 
       - name: Update (security only)
-        if: >
-          github.event.inputs.update_type == 'security-updates' ||
-          github.event_name == 'schedule'
+        if: inputs.update_type == 'security-updates'
         run: |
           if [ -f audit-report.json ]; then
             PKGS=$(grep -o '"module_name":"[^"]*"' audit-report.json | cut -d'"' -f4 | sort -u || true)
@@ -58,11 +56,11 @@ jobs:
           fi
 
       - name: Update (patch & minor)
-        if: github.event.inputs.update_type == 'patch-minor'
+        if: inputs.update_type == 'patch-minor'
         run: yarn upgrade
 
       - name: Update (all latest)
-        if: github.event.inputs.update_type == 'all-latest'
+        if: inputs.update_type == 'all-latest'
         run: yarn upgrade --latest
 
       - name: Check for changes
@@ -85,35 +83,51 @@ jobs:
 
       - name: Create pull request
         if: steps.changes.outputs.detected == 'true'
-        uses: peter-evans/create-pull-request@v6
-        with:
-          token: ${{ secrets.PAT_TOKEN }}
-          commit-message: "chore(deps): update Yarn dependencies (${{ github.event.inputs.update_type || 'security-updates' }})"
-          branch: automated/yarn-update-${{ github.run_number }}
-          delete-branch: false
-          title: "chore(deps): update Yarn dependencies (${{ github.event.inputs.update_type || 'security-updates' }})"
-          body: |
-            ## Yarn dependency update
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          UPDATE_TYPE: ${{ inputs.update_type }}
+          BRANCH: automated/yarn-update-${{ github.run_number }}-${{ github.run_attempt }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          title="chore(deps): update Yarn dependencies (${UPDATE_TYPE})"
 
-            **Update scope:** ${{ github.event.inputs.update_type || 'security-updates' }}
-            **Triggered by:** ${{ github.event_name }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add yarn.lock package.json
+          git commit -m "$title"
+          git push origin "$BRANCH"
 
-            ### Changed packages
+          {
+            echo "## Yarn dependency update"
+            echo
+            echo "**Update scope:** ${UPDATE_TYPE}"
+            echo
+            echo "### Changed packages"
+            echo
+            echo '```'
+            cat updated-packages.txt
+            echo '```'
+            echo
+            echo "### Review checklist"
+            echo
+            echo "- [ ] Review changelogs for changed packages"
+            echo "- [ ] Verify assets build correctly (\`yarn build\`)"
+            echo "- [ ] Check for breaking changes in JavaScript or CSS"
+            echo "- [ ] Test UI changes in a development environment"
+          } > pull-request-body.md
 
-            ```
-            ${{ steps.summary.outputs.PACKAGES }}
-            ```
+          for label in dependencies yarn automated-pr; do
+            gh label create "$label" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          done
 
-            ### Review checklist
-
-            - [ ] Review changelogs for changed packages
-            - [ ] Verify assets build correctly (`yarn build`)
-            - [ ] Check for breaking changes in JavaScript or CSS
-            - [ ] Test UI changes in a development environment
-          labels: |
-            dependencies
-            yarn
-            automated-pr
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base "$BASE" \
+            --head "$BRANCH" \
+            --title "$title" \
+            --body-file pull-request-body.md \
+            --label dependencies --label yarn --label automated-pr
 
       - name: No changes
         if: steps.changes.outputs.detected == 'false'

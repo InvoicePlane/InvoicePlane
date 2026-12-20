@@ -108,8 +108,7 @@ Artifacts are also available in the Actions tab for 90 days.
 ### 2. Composer Dependency Update (`composer-update.yml`)
 
 **Trigger:**
-- Scheduled: Weekly on Mondays at 9:00 AM UTC
-- Manual dispatch with update type selection
+- Manual dispatch only, with update type selection
 
 **Purpose:** Automates Composer (PHP) dependency updates with security checks
 
@@ -120,7 +119,7 @@ Artifacts are also available in the Actions tab for 90 days.
 4. **Creates pull request** - Automated PR with update details
 
 **Update Types:**
-- `security-patch` - Security and patch updates (default for scheduled runs)
+- `security-patch` - Security and patch updates (default)
 - `patch-minor` - Patch and minor version updates
 - `all-dependencies` - All updates including major versions with `composer bump`
 
@@ -135,7 +134,7 @@ After dependencies are updated, the workflow automatically runs smoke tests to v
 
 **Required Secrets:**
 
-This workflow requires a Personal Access Token (PAT) to create pull requests:
+The pull request is opened with the `gh` CLI, not with a third-party action. A Personal Access Token (PAT) is optional but recommended:
 
 - `PAT_TOKEN` - A GitHub Personal Access Token with `repo` and `workflow` scopes
 
@@ -150,9 +149,11 @@ To create and configure the PAT:
 8. Name: `PAT_TOKEN`, Value: paste your token
 9. Click "Add secret"
 
-**Why is a PAT required?**
+**Tokens and checks**
 
-The default `GITHUB_TOKEN` has restricted permissions and cannot create pull requests that trigger other workflows (like CI tests). This is a GitHub security measure. Using a PAT with appropriate scopes allows the workflow to create PRs that will trigger other workflows.
+Without `PAT_TOKEN` the workflow falls back to `GITHUB_TOKEN`, which needs "Allow GitHub Actions to create and approve pull requests" enabled in the repository settings. GitHub also holds back workflow runs for a pull request opened with `GITHUB_TOKEN`; a pull request opened with a PAT does not have that restriction.
+
+No check starts by itself on a dependency pull request with either token. It changes only the manifest and the lockfile, the workflows that listen to pull requests (`php-lint.yml` and the Docker checks) are filtered to other paths, and PHPUnit and PHPStan are manual workflows. Start PHPUnit, PHPStan and PHP Lint from the Actions tab against the update branch before merging.
 
 **Required Permissions:**
 - `contents: write` - For creating branches and commits
@@ -161,8 +162,7 @@ The default `GITHUB_TOKEN` has restricted permissions and cannot create pull req
 ### 3. Yarn Dependency Update (`yarn-update.yml`)
 
 **Trigger:**
-- Scheduled: Weekly on Mondays at 10:00 AM UTC
-- Manual dispatch with update type selection
+- Manual dispatch only, with update type selection
 
 **Purpose:** Automates Yarn (JavaScript) dependency updates with security checks
 
@@ -173,13 +173,13 @@ The default `GITHUB_TOKEN` has restricted permissions and cannot create pull req
 4. **Creates pull request** - Automated PR with update details
 
 **Update Types:**
-- `security-only` - Only security fixes (default for scheduled runs)
+- `security-updates` - Only packages named in the security audit (default)
 - `patch-minor` - Patch and minor version updates
-- `all-dependencies` - All updates including major versions
+- `all-latest` - All updates including major versions
 
 **Required Secrets:**
 
-This workflow requires a Personal Access Token (PAT) to create pull requests:
+The pull request is opened with the `gh` CLI, not with a third-party action. A Personal Access Token (PAT) is optional but recommended:
 
 - `PAT_TOKEN` - A GitHub Personal Access Token with `repo` and `workflow` scopes
 
@@ -194,9 +194,11 @@ To create and configure the PAT:
 8. Name: `PAT_TOKEN`, Value: paste your token
 9. Click "Add secret"
 
-**Why is a PAT required?**
+**Tokens and checks**
 
-The default `GITHUB_TOKEN` has restricted permissions and cannot create pull requests that trigger other workflows (like CI tests). This is a GitHub security measure. Using a PAT with appropriate scopes allows the workflow to create PRs that will trigger other workflows.
+Without `PAT_TOKEN` the workflow falls back to `GITHUB_TOKEN`, which needs "Allow GitHub Actions to create and approve pull requests" enabled in the repository settings. GitHub also holds back workflow runs for a pull request opened with `GITHUB_TOKEN`; a pull request opened with a PAT does not have that restriction.
+
+No check starts by itself on a dependency pull request with either token. It changes only the manifest and the lockfile, the workflows that listen to pull requests (`php-lint.yml` and the Docker checks) are filtered to other paths, and PHPUnit and PHPStan are manual workflows. Start PHPUnit, PHPStan and PHP Lint from the Actions tab against the update branch before merging.
 
 **Required Permissions:**
 - `contents: write` - For creating branches and commits
