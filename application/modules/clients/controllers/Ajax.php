@@ -80,12 +80,7 @@ class Ajax extends Admin_Controller
 
         $response = [];
 
-        $clients = $this->mdl_clients
-            ->where('client_active', 1)
-            ->limit(5)
-            ->order_by('client_date_created')
-            ->get()
-            ->result();
+        $clients = $this->mdl_clients->get_latest(5);
 
         foreach ($clients as $client) {
             $response[] = [
