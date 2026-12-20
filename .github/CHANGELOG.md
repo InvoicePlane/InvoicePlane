@@ -20,7 +20,7 @@ Thanks to [@1icarus2](https://github.com/1icarus2), [@Iweisc](https://github.com
 [@santhoshdodo2721](https://github.com/santhoshdodo2721), [@nirtem](https://github.com/nirtem),
 [@d3do-23](https://github.com/d3do-23), [@capivara-research](https://github.com/capivara-research),
 [@Suraj-Siddharudh](https://github.com/Suraj-Siddharudh), [@Ishbarna](https://github.com/Ishbarna),
-[@Taxanehh](https://github.com/Taxanehh), [@Shad0w35](https://github.com/Shad0w35),
+[@myedgy](https://github.com/myedgy), [@Taxanehh](https://github.com/Taxanehh), [@Shad0w35](https://github.com/Shad0w35),
 [@dreamer1eh](https://github.com/dreamer1eh), [@iamharshitgupta](https://github.com/iamharshitgupta),
 [@medamineelhatimi](https://github.com/medamineelhatimi), [@T0x1cG](https://github.com/T0x1cG),
 [@fr1d4yy](https://github.com/fr1d4yy), [@sharma19d](https://github.com/sharma19d),
@@ -275,6 +275,7 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 - **Warnings reach the log ([#1782](https://github.com/InvoicePlane/InvoicePlane/pull/1782)):** CodeIgniter 3's logger has no WARNING level, so `log_message('warning', ...)` was discarded, including blocked SVG uploads and the login, password-reset and cron rate-limit events. `MY_Log` now writes them at the production threshold.
 
 - **"Remove logo" works again (follow-up to [GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf)):** the POST buttons were wrapped in their own form inside the settings form; browsers drop a nested form, so the click saved the settings and the logo stayed. The buttons now post the enclosing form to `remove_logo` with `formaction`. Thanks to [@mattmumford-git](https://github.com/mattmumford-git) for responsible disclosure. ([GHSA-qx8h-35wf-cgqf](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-qx8h-35wf-cgqf), [#1792](https://github.com/InvoicePlane/InvoicePlane/pull/1792))
+- **The email template preview showed the HTML source as text (1.7.2):** the 1.7.2 preview wrote the template into its iframe with `textContent`, so tables, styling and images were not rendered. The preview hands the template to the iframe as a `srcdoc` document again, and every preview iframe (the email template form and the invoice and quote mailer forms) is declared `sandbox=""`, the most restrictive value: a rendered template runs no scripts, submits no forms, cannot navigate the top-level page and has no DOM access to the application, because it sits in an opaque origin. It can still request resources such as images, from other hosts or from the application itself, and a link inside it replaces the preview document. The mailer forms had still declared `allow-same-origin`. Thanks to [@myedgy](https://github.com/myedgy) for reporting the broken preview. ([#1909](https://github.com/InvoicePlane/InvoicePlane/pull/1909))
 
 ---
 
