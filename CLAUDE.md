@@ -116,6 +116,14 @@ Tests live in `tests/`. Use plain `\PHPUnit\Framework\TestCase` — no Laravel `
   commit — that output's two-character line prefixes (`++`, `+ `, ` +`) are easy to mis-parse as
   a plain single-`+` diff, producing false "missing" results.
 
+## Claims must come from the exact artifact
+
+PR bodies, commit messages and changelog entries that state what a test, an old release, a browser or a
+CI run did ("fails 6 of 7 without the fix", "renders the same", "pre-existing failure", "safe") must come
+from running the exact artifact in the tree under test: the old code taken whole from git, never a
+trimmed or retyped copy; one worktree per branch with its own `vendor/`. Say what was checked and what
+was not. See `.claude/skills/exact-evidence/SKILL.md` (`run-against-ref.sh` swaps the real old file in).
+
 ## Extended documentation
 
 - `AGENTS.md` — full agent instructions and security rules
