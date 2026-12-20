@@ -233,20 +233,22 @@ function email_quote_status(string $quote_id, $status)
 }
 
 /**
- * Validate email address syntax
- * $email string can be a single email or a list of emails.
- * The emails can either be comma (,) or semicolon (;) separated.
+ * Whether $email is one e-mail address or a list of them, separated by commas or by semicolons.
  *
- * @param string $email
+ * Spaces around an address are allowed, as they are when a client is saved (form validation rule
+ * valid_emails): "a@example.com, b@example.com" is the usual way to type a list, and a list the client
+ * form accepts must not be refused when the invoice is sent. A missing address (null, as the column can
+ * hold) is not an address.
  *
- * @return bool returs true if all emails are valid otherwise false
+ * @param string|null $email
  */
-function validate_email_address(string $email): bool
+function validate_email_address($email): bool
 {
+    $email  = (string) $email;
     $emails = (str_contains($email, ',')) ? explode(',', $email) : explode(';', $email);
 
     foreach ($emails as $emailItem) {
-        if ( ! filter_var($emailItem, FILTER_VALIDATE_EMAIL)) {
+        if ( ! filter_var(trim($emailItem), FILTER_VALIDATE_EMAIL)) {
             return false;
         }
     }
@@ -357,10 +359,15 @@ function check_mail_errors(array $errors = []): bool
         return true;
     }
 
-    $CI = & get_instance();
+    $CI     = & get_instance();
+    $fields = $errors;
     foreach ($errors as $i => $e) {
         $errors[$i] = strtr(trans('form_validation_valid_email'), ['{field}' => trans($e)]);
     }
+
+    // The cron has nobody to show the flash message to: without this line an unsent invoice leaves no trace
+    // of the reason. Only the names of the fields are logged, not their values.
+    log_message('error', '[Mailer] E-mail not sent, invalid address in: ' . implode(', ', $fields));
 
     $CI->session->set_flashdata('alert_error', implode('<br>', $errors));
 

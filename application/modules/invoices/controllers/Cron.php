@@ -216,12 +216,19 @@ class Cron extends Base_Controller
                 $cc           = $tpl->email_template_cc;
                 $bcc          = $tpl->email_template_bcc;
 
+                if (trim((string) $to) === '') {
+                    log_message('error', '[Cron Recurring Invoices] Invoice ' . $target_id
+                        . ' was created but not sent: the client has no e-mail address.');
+                    continue;
+                }
+
                 $email_invoice = email_invoice($target_id, $pdf_template, $from, $to, $subject, $body, $cc, $bcc, $attachment_files);
 
                 if ($email_invoice) {
                     $this->mdl_invoices->mark_sent($target_id);
                 } else {
-                    log_message('error', '[Cron Recurring Invoices] Invoice ' . $target_id . 'could not be sent. Please review your Email settings.');
+                    log_message('error', '[Cron Recurring Invoices] Invoice ' . $target_id
+                        . ' was created but could not be sent. Review the addresses of the client and of the e-mail template, and your e-mail settings.');
                 }
             } else {
                 log_message('error', '[Cron Recurring Invoices] Automatic_email_on_recur was not set or mailer was not configured');
