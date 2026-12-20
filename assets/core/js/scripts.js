@@ -342,8 +342,16 @@ $(function () {
             // Set the custom header
             jqXHR.setRequestHeader('X-' + tokenName, tokenVal);
 
-            // Append safely to serialized query strings without duplicates
-            if (typeof options.data === 'string') {
+            // CodeIgniter reads the token from the POST body only, so a body is needed even when the call sent none
+            // and FormData is not a string or a plain object.
+            if (options.data === undefined || options.data === null) {
+                options.data = encodeURIComponent(tokenName) + '=' + encodeURIComponent(tokenVal);
+            } else if (typeof FormData !== 'undefined' && options.data instanceof FormData) {
+                if (!options.data.has(tokenName)) {
+                    options.data.append(tokenName, tokenVal);
+                }
+            } else if (typeof options.data === 'string') {
+                // Append safely to serialized query strings without duplicates
                 const encodedName = encodeURIComponent(tokenName);
                 if (options.data.indexOf(encodedName + '=') === -1 && options.data.indexOf(tokenName + '=') === -1) {
                     options.data += (options.data.length > 0 ? '&' : '') + encodedName + '=' + encodeURIComponent(tokenVal);

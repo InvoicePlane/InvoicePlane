@@ -223,6 +223,7 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 
 ### Bug fixes
 
+- **jQuery POSTs that sent no data, or sent FormData, carried no CSRF token the server could read:** the script that adds the token to every jQuery POST only handled string and plain-object bodies and put the token in a request header, which CodeIgniter does not read (it checks the POST body), so such a call was answered 403. The token is now added to the body in those two cases as well.
 - **Deleting an invoice or quote item through another document's URL removed the item:** `invoices/ajax/delete_item/<id>` and `quotes/ajax/delete_item/<id>` only checked that the document in the URL exists, then deleted the posted item id whichever document it belonged to, so one invoice's (or quote's) URL could remove a line of another and leave that document's totals stale. The item must now belong to the document named in the URL; any other combination answers `success: 0` and deletes nothing.
 
 - **The online payment log (Payments > Online logs) printed provider responses unescaped:** the driver, response message, reference and id of each `ip_merchant_responses` row went into the table as raw HTML, so a payment provider response containing markup (or script) ran in the browser of the administrator who opened the log. All four columns are now escaped with `htmlsc()`, like the invoice number next to them.
