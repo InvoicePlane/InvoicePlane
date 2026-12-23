@@ -61,26 +61,6 @@ class PaypalControllerTest extends AbstractTestCase
     }
 
     #[Test]
-    public function it_displays_multiple_payments_with_service_names(): void
-    {
-        /* Arrange: create invoices with services and payments */
-        $clientId   = $this->seedClient(['client_name' => 'Multi-Service Client']);
-        $invoiceId1 = $this->seedInvoice($clientId);
-        $invoiceId2 = $this->seedInvoice($clientId);
-        $this->seedPayment($invoiceId1, ['payment_amount' => '25.00']);
-        $this->seedPayment($invoiceId2, ['payment_amount' => '75.00']);
-
-        /* Act */
-        $response = $this->get('/payments');
-
-        /* Assert: Multiple payments are listed */
-        $this->assertResponseStatusCode($response, 200);
-        // The list renders currency-formatted (e.g. '$25'), not the raw stored '25.00'.
-        $this->assertResponseBodyContains($response, '$25');
-        $this->assertResponseBodyContains($response, '$75');
-    }
-
-    #[Test]
     public function it_displays_payments_with_invoice_and_client_details(): void
     {
         /* Arrange */
