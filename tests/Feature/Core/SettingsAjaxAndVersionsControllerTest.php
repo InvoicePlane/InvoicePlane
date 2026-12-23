@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * SettingsAjaxAndVersionsController - application/modules/core/controllers/SettingsAjaxAndVersions.php
+ * SettingsAjaxAndVersionsController - application/modules/core/controllers/SettingsAjaxAndVersions.php.
  *
  * Settings and versions AJAX tests.
  */

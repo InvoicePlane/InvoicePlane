@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * PaymentsController - application/modules/payments/controllers/Payments.php
+ * PaymentsController - application/modules/payments/controllers/Payments.php.
  *
  * Tests for payment management: create, edit, delete, and gateway integration.
- * 
+ *
  * @see application/modules/payments/controllers/Payments.php
  */
 #[Group('payments')]

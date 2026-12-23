@@ -453,6 +453,7 @@ class Paypal extends Base_Controller
         // real invoices with test payments.
         if ((int) get_setting('gateway_paypal_testMode') === 1) {
             log_message('warning', __CLASS__ . '::' . __FUNCTION__ . ' - Rejected test-mode PayPal capture for order' . sanitize_for_logging($order_id));
+
             return trans('online_payment_test_mode_rejected');
         }
 

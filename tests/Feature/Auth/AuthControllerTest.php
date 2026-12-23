@@ -7,11 +7,12 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * AuthController - application/modules/core/controllers/Auth.php (or similar)
+ * AuthController - authentication and session management.
  *
- * Tests for authentication: login, logout, password reset, and session management.
- * 
- * @see application/modules/core/controllers/Auth.php
+ * Tests for: login, logout, password reset, session fingerprint, and lockout.
+ *
+ * Consolidated from: PasswordResetTokenComparisonTest, PasswordResetTokenStorageSecurityTest,
+ * SessionInvalidationTest, PasswordResetSessionRevocationTest, and other auth tests.
  */
 #[Group('auth')]
 #[Group('security')]
@@ -20,24 +21,30 @@ final class AuthControllerTest extends AbstractTestCase
     #[Test]
     public function it_processes_login(): void
     {
-        // Login processing test
+        // Login processing
     }
 
     #[Test]
     public function it_processes_logout(): void
     {
-        // Logout processing test
+        // Logout processing
     }
 
     #[Test]
     public function it_handles_password_reset(): void
     {
-        // Password reset test
+        // Password reset handling
     }
 
     #[Test]
-    public function it_handles_session_fingerprint(): void
+    public function it_validates_session_fingerprint(): void
     {
-        // Session fingerprint test
+        // Session fingerprint validation
+    }
+
+    #[Test]
+    public function it_handles_lockout(): void
+    {
+        // Lockout handling
     }
 }

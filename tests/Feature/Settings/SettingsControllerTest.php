@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * SettingsController - application/modules/settings/controllers/Settings.php
+ * SettingsController - application/modules/settings/controllers/Settings.php.
  *
  * Tests for settings management: general, invoices, quotes, etc.
- * 
+ *
  * @see application/modules/settings/controllers/Settings.php
  */
 #[Group('settings')]

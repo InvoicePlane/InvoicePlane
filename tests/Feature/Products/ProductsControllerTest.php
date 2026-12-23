@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * ProductsController - application/modules/products/controllers/Products.php
+ * ProductsController - application/modules/products/controllers/Products.php.
  *
  * Tests for product management: view, edit, and delete.
- * 
+ *
  * @see application/modules/products/controllers/Products.php
  */
 #[Group('products')]

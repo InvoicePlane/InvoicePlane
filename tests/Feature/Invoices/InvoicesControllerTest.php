@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * InvoicesController - application/modules/invoices/controllers/Invoices.php
+ * InvoicesController - application/modules/invoices/controllers/Invoices.php.
  *
  * Tests for invoice management: create, edit, delete, and view.
- * 
+ *
  * @see application/modules/invoices/controllers/Invoices.php
  */
 #[Group('invoices')]

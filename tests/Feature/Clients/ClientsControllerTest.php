@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * ClientsController - application/modules/clients/controllers/Clients.php
+ * ClientsController - application/modules/clients/controllers/Clients.php.
  *
  * Tests for client management: view, edit, delete, and access control.
- * 
+ *
  * @see application/modules/clients/controllers/Clients.php
  */
 #[Group('clients')]

@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * UsersController - application/modules/users/controllers/Users.php
+ * UsersController - application/modules/users/controllers/Users.php.
  *
  * Tests for user management: create, edit, delete, authorization, and access control.
- * 
+ *
  * @see application/modules/users/controllers/Users.php
  */
 #[Group('users')]
@@ -78,7 +78,7 @@ final class UsersControllerTest extends AbstractTestCase
     public function it_lets_the_primary_administrator_change_another_users_role(): void
     {
         /* Arrange */
-        $selfId = $this->seedUser(['user_type' => 1, 'user_name' => 'Self Admin', 'user_email' => 'self@test.local']);
+        $selfId  = $this->seedUser(['user_type' => 1, 'user_name' => 'Self Admin', 'user_email' => 'self@test.local']);
         $otherId = $this->seedUser(['user_type' => 1, 'user_name' => 'Other User', 'user_email' => 'other@test.local']);
         $this->actingAsAdmin($selfId);
 

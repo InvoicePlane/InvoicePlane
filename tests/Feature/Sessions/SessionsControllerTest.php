@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * SessionsController - application/modules/sessions/controllers/Sessions.php
+ * SessionsController - application/modules/sessions/controllers/Sessions.php.
  *
  * Tests for session management: login, logout, password reset, and lockout.
- * 
+ *
  * @see application/modules/sessions/controllers/Sessions.php
  */
 #[Group('sessions')]

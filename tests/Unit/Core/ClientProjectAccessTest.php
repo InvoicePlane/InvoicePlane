@@ -5,7 +5,6 @@ namespace Tests\Unit\Core;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 use Tests\Concerns\UsesCodeIgniterModels;
-use Tests\Concerns\SeedsUsers;
 
 /**
  * GHSA-h4xh-4jwc-485r: Mdl_clients::can_user_access() and Mdl_projects::can_user_access() are the object-level gate for
@@ -100,7 +99,5 @@ final class ClientProjectAccessTest extends AbstractTestCase
     private function seedProject(int $clientId): int
     {
         return $this->databaseInsert('ip_projects', ['client_id' => $clientId, 'project_name' => 'Project ' . bin2hex(random_bytes(3))]);
-    }
-
     }
 }

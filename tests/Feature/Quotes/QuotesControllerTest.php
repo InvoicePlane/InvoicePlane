@@ -7,10 +7,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 
 /**
- * QuotesController - application/modules/quotes/controllers/Quotes.php
+ * QuotesController - application/modules/quotes/controllers/Quotes.php.
  *
  * Tests for quote management: view, edit, delete, approval, and revocation.
- * 
+ *
  * @see application/modules/quotes/controllers/Quotes.php
  */
 #[Group('quotes')]
