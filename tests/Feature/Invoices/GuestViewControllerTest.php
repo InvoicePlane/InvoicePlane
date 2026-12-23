@@ -370,4 +370,50 @@ class GuestViewControllerTest extends AbstractTestCase
 
         return $guestUserId;
     }
+
+    #[Test]
+    public function it_refuses_approve_quote_after_the_guest_password_was_changed(): void
+    {
+        /* Arrange: a guest session bound to password hash A, then the password is changed to B */
+        $clientId   = $this->seedClient();
+        $urlKey     = 'revoke-approve-' . bin2hex(random_bytes(4));
+        $this->seedQuote($clientId, ['quote_url_key' => $urlKey, 'quote_status_id' => 2]);
+        $guestUserId = $this->actingAsGuestUser($clientId);
+
+        /* Act: change the password behind the session's back (simulating a reset) */
+        $this->databaseUpdate(
+            'ip_users',
+            ['user_password' => password_hash('new-secret', PASSWORD_DEFAULT)],
+            ['user_id' => $guestUserId]
+        );
+
+        $response = $this->post('/guest/view/approve_quote/' . $urlKey);
+
+        /* Assert: the revoked session cannot approve; nothing leaks, nothing mutates */
+        $this->assertResponseStatusCode($response, 303);
+        $this->assertDatabaseHas('ip_quotes', ['quote_url_key' => $urlKey, 'quote_status_id' => 2]);
+    }
+
+    #[Test]
+    public function it_refuses_reject_quote_after_the_guest_password_was_changed(): void
+    {
+        /* Arrange: a guest session bound to password hash A, then the password is changed to B */
+        $clientId   = $this->seedClient();
+        $urlKey     = 'revoke-reject-' . bin2hex(random_bytes(4));
+        $this->seedQuote($clientId, ['quote_url_key' => $urlKey, 'quote_status_id' => 2]);
+        $guestUserId = $this->actingAsGuestUser($clientId);
+
+        /* Act: change the password behind the session's back (simulating a reset) */
+        $this->databaseUpdate(
+            'ip_users',
+            ['user_password' => password_hash('new-secret', PASSWORD_DEFAULT)],
+            ['user_id' => $guestUserId]
+        );
+
+        $response = $this->post('/guest/view/reject_quote/' . $urlKey);
+
+        /* Assert: the revoked session cannot reject; nothing leaks, nothing mutates */
+        $this->assertResponseStatusCode($response, 303);
+        $this->assertDatabaseHas('ip_quotes', ['quote_url_key' => $urlKey, 'quote_status_id' => 2]);
+    }
 }
