@@ -5,6 +5,7 @@ namespace Tests\Feature\Core\Auth;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * Regression coverage for CWE-694 (GHSA-r59m-wgg6-h4pv): ip_login_log.login_name is a single
@@ -224,19 +225,4 @@ class LoginRateLimitNamespacingTest extends AbstractTestCase
     /**
      * @param string|null $expiry UTC 'Y-m-d H:i:s', or null for a legacy token with no expiry
      */
-    private function seedUserWithResetToken(?string $expiry): int
-    {
-        return $this->databaseInsert('ip_users', [
-            'user_name'                       => 'namespacing_' . bin2hex(random_bytes(3)),
-            'user_email'                      => 'namespacing+' . bin2hex(random_bytes(3)) . '@example.com',
-            'user_password'                   => password_hash('OriginalPass123!', PASSWORD_DEFAULT),
-            'user_psalt'                      => bin2hex(random_bytes(10)),
-            'user_type'                       => 1,
-            'user_active'                     => 1,
-            'user_passwordreset_token'        => hash('sha256', self::TOKEN),
-            'user_passwordreset_token_expiry' => $expiry,
-            'user_date_created'               => date('Y-m-d H:i:s'),
-            'user_date_modified'              => date('Y-m-d H:i:s'),
-        ]);
-    }
 }

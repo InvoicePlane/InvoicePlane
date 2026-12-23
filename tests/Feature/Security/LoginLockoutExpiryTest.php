@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * GHSA-cjwm-qx8w-hrq2: the per-account login lockout never expired. authenticate() stops
@@ -140,15 +141,6 @@ final class LoginLockoutExpiryTest extends AbstractTestCase
     {
         $this->databaseInsert('ip_login_log', [
             'login_name' => $key, 'log_count' => $count, 'log_create_timestamp' => date('Y-m-d H:i:s', strtotime($when)),
-        ]);
-    }
-
-    private function seedUser(string $email): void
-    {
-        $this->databaseInsert('ip_users', [
-            'user_name'         => 'Lockout Tester', 'user_password' => password_hash('correct-password', PASSWORD_BCRYPT),
-            'user_psalt'        => bin2hex(random_bytes(10)), 'user_email' => $email, 'user_type' => 1, 'user_active' => 1,
-            'user_date_created' => date('Y-m-d H:i:s'), 'user_date_modified' => date('Y-m-d H:i:s'),
         ]);
     }
 }

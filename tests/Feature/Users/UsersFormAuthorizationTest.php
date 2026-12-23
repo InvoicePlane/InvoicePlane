@@ -5,6 +5,7 @@ namespace Tests\Feature\Users;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * Users::form object-level rules: only the primary administrator edits another user's record, and nobody changes
@@ -95,21 +96,5 @@ final class UsersFormAuthorizationTest extends AbstractTestCase
         /* Assert */
         $this->assertResponseRedirectsToRoute($response, 'users');
         $this->assertDatabaseHas('ip_users', ['user_id' => $otherId, 'user_type' => 1]);
-    }
-
-    /** @param array<string,mixed> $overrides */
-    private function seedUser(array $overrides = []): int
-    {
-        return $this->databaseInsert('ip_users', array_merge([
-            'user_type'          => 2,
-            'user_name'          => 'Seeded User ' . bin2hex(random_bytes(3)),
-            'user_email'         => 'seed+' . bin2hex(random_bytes(4)) . '@test.local',
-            'user_password'      => password_hash('secret123', PASSWORD_DEFAULT),
-            'user_psalt'         => bin2hex(random_bytes(8)),
-            'user_language'      => 'system',
-            'user_active'        => 1,
-            'user_date_created'  => date('Y-m-d H:i:s'),
-            'user_date_modified' => date('Y-m-d H:i:s'),
-        ], $overrides));
     }
 }

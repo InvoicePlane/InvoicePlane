@@ -5,6 +5,7 @@ namespace Tests\Feature\Core\Auth;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * Regression coverage for two fixes already shipped on prep/v180 but never carried to any
@@ -110,21 +111,5 @@ class PasswordResetTokenStorageSecurityTest extends AbstractTestCase
             $after['user_password'],
             'An 8-character new password must be accepted and saved.'
         );
-    }
-
-    private function seedUserWithResetToken(string $storedTokenColumnValue, string $expiry): int
-    {
-        return $this->databaseInsert('ip_users', [
-            'user_name'                       => 'resettarget_' . bin2hex(random_bytes(3)),
-            'user_email'                      => 'reset+' . bin2hex(random_bytes(3)) . '@example.com',
-            'user_password'                   => password_hash('OriginalPass123!', PASSWORD_DEFAULT),
-            'user_psalt'                      => bin2hex(random_bytes(10)),
-            'user_type'                       => 1,
-            'user_active'                     => 1,
-            'user_passwordreset_token'        => $storedTokenColumnValue,
-            'user_passwordreset_token_expiry' => $expiry,
-            'user_date_created'               => date('Y-m-d H:i:s'),
-            'user_date_modified'              => date('Y-m-d H:i:s'),
-        ]);
     }
 }

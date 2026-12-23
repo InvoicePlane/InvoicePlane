@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 use Tests\Concerns\PerformsCsrfProtectedRequests;
 use Users;
 
@@ -157,20 +158,5 @@ final class UsersDeleteAuthorizationTest extends AbstractTestCase
 
         /* Assert */
         $this->assertResponseRedirectsToRoute($after, 'sessions/login');
-    }
-
-    private function seedUser(int $type, string $name): int
-    {
-        return $this->databaseInsert('ip_users', [
-            'user_type'          => $type,
-            'user_name'          => $name,
-            'user_email'         => $name . '@test.local',
-            'user_password'      => password_hash('secret-' . $name, PASSWORD_DEFAULT),
-            'user_psalt'         => bin2hex(random_bytes(8)),
-            'user_language'      => 'system',
-            'user_active'        => 1,
-            'user_date_created'  => date('Y-m-d H:i:s'),
-            'user_date_modified' => date('Y-m-d H:i:s'),
-        ]);
     }
 }

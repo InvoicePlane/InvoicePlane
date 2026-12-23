@@ -5,6 +5,7 @@ namespace Tests\Unit\Core;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 use Tests\Concerns\UsesCodeIgniterModels;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * GHSA-h4xh-4jwc-485r: Mdl_clients::can_user_access() and Mdl_projects::can_user_access() are the object-level gate for
@@ -41,7 +42,7 @@ final class ClientProjectAccessTest extends AbstractTestCase
         /* Arrange */
         $assigned = $this->seedClient();
         $other    = $this->seedClient();
-        $userId   = $this->seedUser(2);
+        $userId   = $this->seedUser(['user_type' => 2]);
         $this->databaseInsert('ip_user_clients', ['user_id' => $userId, 'client_id' => $assigned]);
         $ownProject = $this->seedProject($assigned);
         $foreign    = $this->seedProject($other);
@@ -58,7 +59,7 @@ final class ClientProjectAccessTest extends AbstractTestCase
     public function it_refuses_a_guest_user_a_project_that_does_not_exist(): void
     {
         /* Arrange */
-        $userId = $this->seedUser(2);
+        $userId = $this->seedUser(['user_type' => 2]);
         $ci     = $this->sessionFor(2, $userId);
 
         /* Act + Assert */
@@ -70,7 +71,7 @@ final class ClientProjectAccessTest extends AbstractTestCase
     {
         /* Arrange: type 3 has no client access at all, even with a (stray) assignment row */
         $clientId = $this->seedClient();
-        $userId   = $this->seedUser(3);
+        $userId   = $this->seedUser(['user_type' => 3]);
         $this->databaseInsert('ip_user_clients', ['user_id' => $userId, 'client_id' => $clientId]);
         $projectId = $this->seedProject($clientId);
         $ci        = $this->sessionFor(3, $userId);
@@ -101,14 +102,5 @@ final class ClientProjectAccessTest extends AbstractTestCase
         return $this->databaseInsert('ip_projects', ['client_id' => $clientId, 'project_name' => 'Project ' . bin2hex(random_bytes(3))]);
     }
 
-    private function seedUser(int $type): int
-    {
-        return $this->databaseInsert('ip_users', [
-            'user_type'         => $type, 'user_name' => 'Access ' . bin2hex(random_bytes(3)),
-            'user_email'        => 'access+' . bin2hex(random_bytes(4)) . '@test.local',
-            'user_password'     => password_hash('secret123', PASSWORD_DEFAULT), 'user_psalt' => bin2hex(random_bytes(8)),
-            'user_language'     => 'system', 'user_active' => 1,
-            'user_date_created' => date('Y-m-d H:i:s'), 'user_date_modified' => date('Y-m-d H:i:s'),
-        ]);
     }
 }

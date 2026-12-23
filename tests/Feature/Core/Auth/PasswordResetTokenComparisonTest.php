@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 use Tests\Integration\Support\HttpResponse;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * GHSA-wcqc-qqv5-65ph: the password-change POST compares the stored token digest with
@@ -172,25 +173,6 @@ final class PasswordResetTokenComparisonTest extends AbstractTestCase
             'token'            => $token,
             'new_password'     => $newPassword,
             'new_passwordv'    => $newPassword,
-        ]);
-    }
-
-    /**
-     * @param string $rawToken raw token whose sha256 digest is stored, or '' for a cleared column
-     */
-    private function seedUser(string $rawToken): int
-    {
-        return $this->databaseInsert('ip_users', [
-            'user_name'                       => 'cmpgap_' . bin2hex(random_bytes(3)),
-            'user_email'                      => 'cmpgap+' . bin2hex(random_bytes(3)) . '@example.com',
-            'user_password'                   => password_hash('OriginalPass123!', PASSWORD_DEFAULT),
-            'user_psalt'                      => bin2hex(random_bytes(10)),
-            'user_type'                       => 1,
-            'user_active'                     => 1,
-            'user_passwordreset_token'        => $rawToken === '' ? '' : hash('sha256', $rawToken),
-            'user_passwordreset_token_expiry' => $rawToken === '' ? null : gmdate('Y-m-d H:i:s', time() + 600),
-            'user_date_created'               => date('Y-m-d H:i:s'),
-            'user_date_modified'              => date('Y-m-d H:i:s'),
         ]);
     }
 }

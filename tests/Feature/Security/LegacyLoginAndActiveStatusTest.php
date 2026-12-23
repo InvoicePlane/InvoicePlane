@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * GHSA-jw57-6692-jh2q: a deactivated account could still sign in. Mdl_sessions::auth() now insists on user_active === 1
@@ -101,12 +102,4 @@ final class LegacyLoginAndActiveStatusTest extends AbstractTestCase
     /**
      * @param array<string, mixed> $overrides
      */
-    private function seedUser(string $email, array $overrides = []): int
-    {
-        return $this->databaseInsert('ip_users', array_merge([
-            'user_name'         => 'Legacy Tester', 'user_password' => password_hash('correct-password', PASSWORD_BCRYPT),
-            'user_psalt'        => bin2hex(random_bytes(10)), 'user_email' => $email, 'user_type' => 1, 'user_active' => 1,
-            'user_date_created' => date('Y-m-d H:i:s'), 'user_date_modified' => date('Y-m-d H:i:s'),
-        ], $overrides));
-    }
 }

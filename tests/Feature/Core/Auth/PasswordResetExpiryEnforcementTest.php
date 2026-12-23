@@ -5,6 +5,7 @@ namespace Tests\Feature\Core\Auth;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
+use Tests\Concerns\SeedsUsers;
 use Tests\Integration\Support\HttpResponse;
 use Throwable;
 
@@ -197,19 +198,4 @@ final class PasswordResetExpiryEnforcementTest extends AbstractTestCase
         ]);
     }
 
-    private function seedUserWithResetToken(?string $expiry): int
-    {
-        return $this->databaseInsert('ip_users', [
-            'user_name'                       => 'resetgap_' . bin2hex(random_bytes(3)),
-            'user_email'                      => 'resetgap+' . bin2hex(random_bytes(3)) . '@example.com',
-            'user_password'                   => password_hash('OriginalPass123!', PASSWORD_DEFAULT),
-            'user_psalt'                      => bin2hex(random_bytes(10)),
-            'user_type'                       => 1,
-            'user_active'                     => 1,
-            'user_passwordreset_token'        => hash('sha256', self::TOKEN),
-            'user_passwordreset_token_expiry' => $expiry,
-            'user_date_created'               => date('Y-m-d H:i:s'),
-            'user_date_modified'              => date('Y-m-d H:i:s'),
-        ]);
-    }
 }
