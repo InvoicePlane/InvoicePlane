@@ -55,6 +55,19 @@ class Settings extends Admin_Controller
         if ($this->input->post('settings')) {
             $settings = $this->input->post('settings');
 
+            // Security: only the primary administrator may change mail transport settings.
+            // A secondary administrator pointing SMTP at a host they control can intercept
+            // password-reset messages and obtain the stored SMTP password (GHSA-wg8v-q9w9-w923).
+            // Matching is case-insensitive because setting_key uses a case-insensitive
+            // collation (utf8mb3_general_ci), so SMTP_SERVER_ADDRESS must be blocked too.
+            if ((int) $this->session->userdata('user_id') !== 1) {
+                foreach (array_keys($settings) as $k) {
+                    if (preg_match('/^(email_send_method|smtp_)/i', (string) $k) === 1) {
+                        unset($settings[$k]);
+                    }
+                }
+            }
+
             $settings = $this->handleTaxRateDecimalPlaces($settings);
 
             $invalid_key = $this->find_invalid_setting($settings, $number_formats);
