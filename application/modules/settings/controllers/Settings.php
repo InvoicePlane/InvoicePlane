@@ -68,6 +68,44 @@ class Settings extends Admin_Controller
                 }
             }
 
+            // Security: only the primary administrator may change mail transport settings
+            // when encryption key is not set. An empty ENCRYPTION_KEY means SMTP and PDF
+            // secrets are encrypted with a known empty key (GHSA-f5p4-g442-828c).
+            if ((int) $this->session->userdata('user_id') !== 1) {
+                $has_smtp_keys = false;
+                foreach (array_keys($settings) as $k) {
+                    if (preg_match('/^(email_send_method|smtp_)/i', (string) $k) === 1) {
+                        $has_smtp_keys = true;
+                        break;
+                    }
+                }
+                if ($has_smtp_keys && empty(env('ENCRYPTION_KEY'))) {
+                    unset($settings['email_send_method']);
+                    unset($settings['smtp_server_address']);
+                    unset($settings['smtp_port']);
+                    unset($settings['smtp_security']);
+                    unset($settings['smtp_authentication']);
+                    unset($settings['smtp_username']);
+                    unset($settings['smtp_mail_from']);
+                    unset($settings['smtp_password']);
+                }
+            }
+
+            // Security: DISABLE_SETUP flag prevents changes to settings when setup is disabled
+            // (GHSA-82h8-735g-3pfp).
+            if (env_bool('DISABLE_SETUP', false)) {
+                foreach (array_keys($settings) as $k) {
+                    unset($settings[$k]);
+                }
+            }
+
+            // Security: only the primary administrator may change the encryption key.
+            // An empty encryption key means SMTP and PDF secrets are encrypted with a known
+            // empty key (GHSA-f5p4-g442-828c).
+            if ((int) $this->session->userdata('user_id') !== 1) {
+                unset($settings['ENCRYPTION_KEY']);
+            }
+
             $settings = $this->handleTaxRateDecimalPlaces($settings);
 
             $invalid_key = $this->find_invalid_setting($settings, $number_formats);
