@@ -69,3 +69,22 @@ CREATE TABLE IF NOT EXISTS `ip_client_services` (
   PRIMARY KEY (`client_id`, `service_id`),
   KEY `idx_client_services_service_id` (`service_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+CREATE TABLE IF NOT EXISTS `ip_services` (
+  `service_id`      INT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT,
+  `service_name`    VARCHAR(255) NOT NULL DEFAULT '',
+  `service_description` TEXT NULL,
+  `service_rate`    DECIMAL(10,2) NOT NULL DEFAULT 0.00
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `ip_invoices` ADD COLUMN `service_id` INT(11) UNSIGNED DEFAULT NULL AFTER `client_id`;
+
+ALTER TABLE `ip_users` ADD COLUMN `user_auth_version` INT(11) UNSIGNED NOT NULL DEFAULT 0 AFTER `user_password`;
+
+ALTER TABLE `ip_users` ADD COLUMN `user_einvoice_identifier` VARCHAR(255) DEFAULT NULL AFTER `user_tax_code`;
+
+ALTER TABLE `ip_quotes` ADD COLUMN `service_id` INT(11) UNSIGNED DEFAULT NULL AFTER `client_id`;
+
+ALTER TABLE `ip_payments` MODIFY `payment_note` LONGTEXT NOT NULL DEFAULT '';
+
+ALTER TABLE `ip_tasks` MODIFY `tax_rate_id` INT(11) NOT NULL DEFAULT 0;

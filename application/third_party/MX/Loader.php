@@ -262,6 +262,27 @@ class MX_Loader extends CI_Loader
         list($path, $_model) = Modules::find(mb_strtolower($model), $this->_module, 'models/');
 
         if ($path == false) {
+            // Try searching all modules for cross-module model loading
+            // (e.g. loading services/mdl_services from the quotes module context).
+            foreach (Modules::$locations as $location => $offset) {
+                if (is_dir($location)) {
+                    foreach (scandir($location) as $dir) {
+                        if ($dir === '.' || $dir === '..') {
+                            continue;
+                        }
+                        $candidate = rtrim($location, '/') . '/modules/' . $dir . '/models/';
+                        $fullpath = $candidate . mb_strtolower($model);
+                        if (is_file($fullpath . '.php')) {
+                            $path = $candidate;
+                            $_model = basename($fullpath);
+                            break 2;
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($path == false) {
             // check application & packages
             parent::model($model, $object_name, $connect);
         } else {
@@ -332,6 +353,22 @@ class MX_Loader extends CI_Loader
             // only add a module path if it exists
             if (is_dir($module_path = $location . $module . '/') && ! in_array($module_path, $this->_ci_model_paths)) {
                 array_unshift($this->_ci_model_paths, $module_path);
+            }
+        }
+
+        // Add all module directories so cross-module model loading works
+        // (e.g. loading services/mdl_services from the quotes module context).
+        foreach (Modules::$locations as $location => $offset) {
+            if (is_dir($location)) {
+                foreach (scandir($location) as $dir) {
+                    if ($dir === '.' || $dir === '..') {
+                        continue;
+                    }
+                    $candidate = rtrim($location, '/') . '/' . $dir . '/';
+                    if (is_dir($candidate) && ! in_array($candidate, $this->_ci_model_paths)) {
+                        array_unshift($this->_ci_model_paths, $candidate);
+                    }
+                }
             }
         }
     }
