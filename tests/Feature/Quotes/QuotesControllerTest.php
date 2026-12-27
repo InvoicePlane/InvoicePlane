@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 use Tests\Concerns\SeedsUsers;
+use Tests\Concerns\SeedsQuotes;
 
 /**
  * QuotesController - application/modules/quotes/controllers/Quotes.php.
@@ -19,6 +20,7 @@ use Tests\Concerns\SeedsUsers;
 final class QuotesControllerTest extends AbstractTestCase
 {
     use SeedsUsers;
+    use SeedsQuotes;
 
     protected function setUp(): void
     {
@@ -56,4 +58,22 @@ final class QuotesControllerTest extends AbstractTestCase
         /* Assert: redirected to login */
         $this->assertResponseRedirectsToRoute($response, 'sessions/login');
     }
+    #[Test]
+    public function it_requires_csrf_token_for_quote_approval(): void
+    {
+        /* Arrange: guest tries to change quote status without CSRF token */
+        $clientId = $this->seedClient(['client_name' => 'Test Client']);
+        $quoteId = $this->seedQuote(['client_id' => $clientId, 'quote_number' => 'Q-001', 'quote_status_id' => 1]);
+        $this->actingAsGuest();
+
+        /* Act: guest tries to approve quote without CSRF token */
+        $response = $this->post('/quotes/ajax/save', [
+            'quote_id' => $quoteId,
+            'quote_status_id' => 2,
+        ]);
+
+        /* Assert: request is refused */
+        $this->assertSame(403, $response->statusCode(), 'Quote approval requires CSRF token');
+    }
+
 }

@@ -245,4 +245,17 @@ class SetupControllerTest extends AbstractTestCase
         self::assertSame($versionsBefore, $this->databaseCount('ip_versions'), 'No migration may be recorded.');
         self::assertSame($settingsBefore, $this->databaseCount('ip_settings'), 'No default setting may be (re)installed.');
     }
+    #[Test]
+    public function it_refuses_unauthenticated_access_to_setup_wizard(): void
+    {
+        /* Arrange: unauthenticated guest */
+        $this->actingAsGuest();
+
+        /* Act: try to access setup wizard */
+        $response = $this->get('/setup/language');
+
+        /* Assert: request is refused */
+        $this->assertResponseStatusCode($response, 403);
+    }
+
 }

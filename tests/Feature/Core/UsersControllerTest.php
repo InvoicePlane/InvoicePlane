@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 use Tests\Concerns\PerformsCsrfProtectedRequests;
+use Tests\Concerns\SeedsUsers;
 use Users;
 
 /**
@@ -25,6 +26,7 @@ use Users;
 class UsersControllerTest extends AbstractTestCase
 {
     use PerformsCsrfProtectedRequests;
+    use SeedsUsers;
 
     protected function setUp(): void
     {
@@ -500,4 +502,23 @@ class UsersControllerTest extends AbstractTestCase
             'user_date_modified' => date('Y-m-d H:i:s'),
         ], $overrides));
     }
+    #[Test]
+    public function it_refuses_get_request_for_state_changing_operations(): void
+    {
+        /* Arrange: peer administrator tries to change user email via GET */
+        $peerId = $this->seedUser([
+            'user_type' => 1,
+            'user_name' => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
+        $userId = $this->seedUser(['user_name' => 'Target User', 'user_email' => 'target@test.local']);
+
+        /* Act: peer admin tries to change user email via GET */
+        $response = $this->get('/users/form/' . $userId, ['user_email' => 'hacked@evil.com']);
+
+        /* Assert: request is refused */
+        $this->assertSame(403, $response->statusCode(), 'Peer administrator cannot change user email via GET');
+    }
+
 }

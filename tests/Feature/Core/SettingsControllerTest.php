@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Settings;
 use Tests\AbstractTestCase;
 use Tests\Concerns\PerformsCsrfProtectedRequests;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * Settings controller — application/modules/settings/controllers/Settings.php.
@@ -21,6 +22,7 @@ use Tests\Concerns\PerformsCsrfProtectedRequests;
 class SettingsControllerTest extends AbstractTestCase
 {
     use PerformsCsrfProtectedRequests;
+    use SeedsUsers;
 
     protected function setUp(): void
     {
@@ -657,4 +659,52 @@ class SettingsControllerTest extends AbstractTestCase
         $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => $key, 'setting_value' => '']);
         $this->databaseUpdate('ip_settings', ['setting_value' => $value], ['setting_key' => $key]);
     }
+    #[Test]
+    public function it_refuses_peer_admin_changing_settings_when_disable_setup_is_true(): void
+    {
+        /* Arrange: peer administrator tries to change settings when DISABLE_SETUP is true */
+        $peerId = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
+        $this->withEnvironment(['DISABLE_SETUP' => 'true']);
+
+        /* Act: peer admin tries to post settings */
+        $response = $this->post('/settings', [
+            'settings' => ['date_format' => 'd-m-Y'],
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: nothing was persisted */
+        $this->assertSame(303, $response->statusCode());
+        $this->assertDatabaseMissing('ip_settings', ['setting_key' => 'date_format', 'setting_value' => 'd-m-Y']);
+    }
+
+    #[Test]
+    public function it_ensures_session_cookies_have_secure_flag(): void
+    {
+        /* Arrange: peer administrator submits settings with encryption key configured */
+        $peerId = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
+        $this->withEnvironment(['ENCRYPTION_KEY' => 'base64:' . base64_encode(random_bytes(16))]);
+
+        /* Act: peer admin posts settings */
+        $response = $this->post('/settings', [
+            'settings'   => [
+                'date_format'   => 'd-m-Y',
+                'btn_submit'    => '1',
+            ],
+        ]);
+
+        /* Assert: session cookie has Secure flag */
+        $headers = $response->headers();
+        self::assertStringContainsString($headers['set-cookie'] ?? '', 'Secure', 'Session cookie must have Secure flag');
+    }
+
 }

@@ -89,4 +89,22 @@ final class ClientsControllerTest extends AbstractTestCase
         /* Assert: non-existent client returns 404 */
         $this->assertSame(404, $response->statusCode());
     }
+    #[Test]
+    public function it_escapes_client_name_and_country_in_views(): void
+    {
+        /* Arrange: a client with XSS payload in name and country */
+        $clientId = $this->seedClient([
+            'client_name' => '<script>alert("xss")</script>',
+            'client_country' => '<script>alert("xss")</script>',
+        ]);
+        $this->actingAsAdmin(1);
+
+        /* Act: view client list */
+        $response = $this->get('/clients');
+
+        /* Assert: values are escaped */
+        $this->assertSame(200, $response->statusCode());
+        $this->assertResponseBodyNotContains('<script>');
+    }
+
 }

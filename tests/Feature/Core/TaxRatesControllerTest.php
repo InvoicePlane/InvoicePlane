@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tax_Rates;
 use Tests\AbstractTestCase;
 use Tests\Concerns\PerformsCsrfProtectedRequests;
+use Tests\Concerns\SeedsUsers;
 
 /**
  * Tax_Rates controller — application/modules/tax_rates/controllers/Tax_rates.php.
@@ -20,6 +21,7 @@ use Tests\Concerns\PerformsCsrfProtectedRequests;
 class TaxRatesControllerTest extends AbstractTestCase
 {
     use PerformsCsrfProtectedRequests;
+    use SeedsUsers;
 
     protected function setUp(): void
     {
@@ -266,4 +268,28 @@ class TaxRatesControllerTest extends AbstractTestCase
         self::assertTrue($response->isRedirect(), 'Unauthenticated request must redirect to login.');
         $this->assertResponseBodyNotContains($response, 'Secret VAT');
     }
+    #[Test]
+    public function it_refuses_deleting_tax_rate_from_another_invoice(): void
+    {
+        /* Arrange: a peer admin tries to delete a tax rate from another client's invoice */
+        $clientA = $this->seedClient(['client_name' => 'Client A']);
+        $clientB = $this->seedClient(['client_name' => 'Client B']);
+        $invoiceA = $this->seedInvoice($clientA, ['invoice_number' => 'INV-A-001']);
+        $invoiceB = $this->seedInvoice($clientB, ['invoice_number' => 'INV-B-001']);
+        $invoiceTaxRateId = $this->databaseInsert('ip_invoice_tax_rates', [
+            'invoice_id'   => $invoiceB,
+            'tax_rate_id'  => 1,
+            'invoice_tax_rate_amount' => '10.00',
+        ]);
+        $this->actingAsAdmin(1); /* Peer administrator */
+
+        /* Act: peer admin tries to delete tax rate from another client's invoice */
+        $response = $this->post('/invoices/delete_invoice_tax/' . $invoiceB . '/' . $invoiceTaxRateId, [
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: request is refused */
+        $this->assertSame(403, $response->statusCode(), 'Peer admin cannot delete tax rate from another client\'s invoice');
+    }
+
 }
