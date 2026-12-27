@@ -56,6 +56,24 @@ final class InvoicesControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    public function it_refuses_reflected_xss_via_invoice_id_url_segment(): void
+    {
+        /* Arrange: a real invoice exists */
+        $invoiceId = $this->seedInvoice($this->seedClient(), ['invoice_number' => 'INV-XSS']);
+
+        /* Act: visit the view page with an attacker-controlled suffix in the id segment
+         * using only characters permitted by permitted_uri_chars. Before the fix, this
+         * suffix was echoed into inline JavaScript unescaped (reflected XSS, CWE-79). */
+        $response = $this->get('/invoices/view/' . $invoiceId . '-foo(1)');
+
+        /* Assert: the id is cast to int, so the suffix is dropped and the real invoice loads;
+         * the attacker-controlled text is never reflected into the page body */
+        $this->assertSame(200, $response->statusCode());
+        $this->assertResponseBodyNotContains($response, '-foo(1)');
+        $this->assertResponseBodyContains($response, 'INV-XSS');
+    }
+
+    #[Test]
     public function it_deletes_a_draft_invoice(): void
     {
         /* Arrange */

@@ -234,6 +234,42 @@ class SessionsFeatureTest extends AbstractTestCase
         self::assertFalse($response->sessionActive(), 'Logout must destroy the session.');
     }
 
+    #[Test]
+    public function it_rejects_idn_email_collision_in_password_reset(): void
+    {
+        /* Arrange: a real account with an ASCII domain and an IDN lookalike domain
+         * (Unicode small letter l with acute, U+013A, used in place of ASCII 'l')
+         * which would resolve to the same Punycode domain. */
+        $asciiEmail  = 'user@example.com';
+        $idnEmail    = 'user@examp\u{013a}e.com'; /* exampĺe.com -- IDN lookalike of example.com */
+
+        $realUserId  = $this->databaseInsert('ip_users', [
+            'user_name'         => 'Real User', 'user_email' => $asciiEmail, 'user_type' => 1,
+            'user_active'       => 1, 'user_password' => password_hash('correct-password', PASSWORD_BCRYPT),
+            'user_psalt'        => bin2hex(random_bytes(10)),
+            'user_date_created' => date('Y-m-d H:i:s'), 'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+        $idnUserId    = $this->databaseInsert('ip_users', [
+            'user_name'         => 'IDN User', 'user_email' => $idnEmail, 'user_type' => 1,
+            'user_active'       => 1, 'user_password' => password_hash('attacker-password', PASSWORD_BCRYPT),
+            'user_psalt'        => bin2hex(random_bytes(10)),
+            'user_date_created' => date('Y-m-d H:i:s'), 'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+
+        /* Act: request a password reset for the ASCII email */
+        $response = $this->post('/sessions/passwordreset', [
+            'email'     => $asciiEmail,
+            'btn_reset' => '1',
+        ]);
+
+        /* Assert: the reset is issued only to the real account, not the IDN lookalike */
+        self::assertTrue($response->isRedirect(), 'Password reset must redirect (enumeration-safe response).');
+        $realRow  = $this->databaseFetchOne('ip_users', ['user_id' => $realUserId]);
+        $idnRow   = $this->databaseFetchOne('ip_users', ['user_id' => $idnUserId]);
+        self::assertNotEmpty($realRow['user_passwordreset_token'], 'The real ASCII email account must receive a reset token.');
+        self::assertEmpty($idnRow['user_passwordreset_token'], 'The IDN lookalike account must NOT receive a reset token for the ASCII email.');
+    }
+
     private function seedResetUser(string $email, int $active): int
     {
         return $this->databaseInsert('ip_users', [
