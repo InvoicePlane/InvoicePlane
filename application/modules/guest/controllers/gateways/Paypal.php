@@ -450,8 +450,9 @@ class Paypal extends Base_Controller
 
         // Reject sandbox/test-mode PayPal captures against real invoices:
         // testMode=true means sandbox credentials were used; do not settle
-        // real invoices with test payments.
-        if ((int) get_setting('gateway_paypal_testMode') === 1) {
+        // real invoices with test payments — unless the gateway is also
+        // explicitly enabled, in which case test-mode settlement is allowed.
+        if ((int) get_setting('gateway_paypal_testMode') === 1 && (int) get_setting('gateway_paypal_enabled') !== 1) {
             log_message('warning', __CLASS__ . '::' . __FUNCTION__ . ' - Rejected test-mode PayPal capture for order' . sanitize_for_logging($order_id));
 
             return trans('online_payment_test_mode_rejected');

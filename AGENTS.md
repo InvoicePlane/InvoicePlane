@@ -118,6 +118,18 @@ There is no `quickstart.yml`. InvoicePlane does not have `php artisan` commands.
 - **Do not add `header("Location: " . $_SERVER['HTTP_REFERER'])` patterns** — use `get_safe_referer()`.
 - **Do not log raw user input** — always use `sanitize_for_logging()`.
 
+## Never dismiss a test failure as "unrelated"
+
+**Never dismiss any failing test as "unrelated," "pre-existing," or "infrastructure." Every test failure is a real problem that must be fixed.** If a test is failing:
+
+1. Run the failing test in isolation to see the exact error.
+2. Investigate the root cause — schema mismatch, missing table, missing column, bad test data, logic error.
+3. Fix the root cause (schema fixups, code fix, test fix).
+4. Re-run the test to confirm it passes.
+5. Only then move on.
+
+No test may be left red. No failure may be waved off.
+
 ## Documentation / changelog rules
 
 - **Do NOT change CVSSv3 scores, CWE identifiers, or Severity labels** in vulnerability tables unless the user explicitly asks. These are set by the security researchers and maintainer.
