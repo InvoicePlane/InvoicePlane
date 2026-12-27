@@ -99,12 +99,12 @@ final class ClientsControllerTest extends AbstractTestCase
         ]);
         $this->actingAsAdmin(1);
 
-        /* Act: view client list */
-        $response = $this->get('/clients');
+        /* Act: view client list (index redirects to status/active) */
+        $response = $this->get('/clients/status/active');
 
-        /* Assert: values are escaped */
+        /* Assert: values are escaped - the raw XSS payload must not appear */
         $this->assertSame(200, $response->statusCode());
-        $this->assertResponseBodyNotContains('<script>');
+        $this->assertResponseBodyNotContains($response, '<script>alert("xss")</script>');
     }
 
 }
