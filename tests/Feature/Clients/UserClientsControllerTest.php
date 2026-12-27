@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\AbstractTestCase;
 use Tests\Concerns\PerformsCsrfProtectedRequests;
+use Tests\Concerns\SeedsUsers;
 use User_Clients;
 
 /**
@@ -26,6 +27,7 @@ use User_Clients;
 class UserClientsControllerTest extends AbstractTestCase
 {
     use PerformsCsrfProtectedRequests;
+    use SeedsUsers;
 
     protected function setUp(): void
     {
@@ -255,5 +257,85 @@ class UserClientsControllerTest extends AbstractTestCase
     protected function seedAssignment(int $userId, int $clientId): int
     {
         return $this->databaseInsert('ip_user_clients', ['user_id' => $userId, 'client_id' => $clientId]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Peer admin authorization (GHSA-5rqm-w9p8-gp7w, GHSA-ppgp-rvmx-2wp5)
+    // -------------------------------------------------------------------------
+
+    #[Test]
+    public function it_refuses_peer_admin_creating_client_assignment_for_another_user(): void
+    {
+        /* Arrange: a peer administrator (user_type=1, user_id != 1) tries to
+         * assign a client to a different user. Only the primary administrator
+         * or the account owner may manage user-client assignments. */
+        $targetUserId = $this->seedModel('User', ['user_type' => 3])->user_id;
+        $clientId     = $this->seedClient();
+        $peerId       = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
+
+        /* Act: peer admin tries to assign a client to the target user */
+        $response = $this->post('/user_clients/create/' . $targetUserId, [
+            'user_id'    => (string) $targetUserId,
+            'client_id'  => (string) $clientId,
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: request is refused */
+        self::assertSame(403, $response->statusCode(), 'Peer admin cannot create client assignment for another user');
+        $this->assertDatabaseMissing('ip_user_clients', ['user_id' => $targetUserId, 'client_id' => $clientId]);
+    }
+
+    #[Test]
+    public function it_refuses_peer_admin_deleting_client_assignment_for_another_user(): void
+    {
+        /* Arrange: a peer administrator tries to delete another user's
+         * client assignment. Only the primary administrator may do so. */
+        $targetUserId = $this->seedModel('User', ['user_type' => 3])->user_id;
+        $clientId     = $this->seedClient();
+        $assignmentId = $this->seedAssignment($targetUserId, $clientId);
+        $peerId       = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
+
+        /* Act: peer admin tries to delete the target user's assignment */
+        $response = $this->post('/user_clients/delete/' . $assignmentId, [
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: request is refused */
+        self::assertSame(403, $response->statusCode(), 'Peer admin cannot delete client assignment for another user');
+        $this->assertDatabaseHas('ip_user_clients', ['user_client_id' => $assignmentId]);
+    }
+
+    #[Test]
+    public function it_allows_peer_admin_managing_own_client_assignments(): void
+    {
+        /* Arrange: a peer administrator manages their own client assignments */
+        $peerId       = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $clientId     = $this->seedClient();
+        $this->actingAsAdmin($peerId);
+
+        /* Act: peer admin assigns a client to themselves */
+        $response = $this->post('/user_clients/create/' . $peerId, [
+            'user_id'    => (string) $peerId,
+            'client_id'  => (string) $clientId,
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: request succeeds */
+        self::assertTrue($response->isRedirect(), 'Peer admin can manage own client assignments');
+        $this->assertDatabaseHas('ip_user_clients', ['user_id' => $peerId, 'client_id' => $clientId]);
     }
 }
