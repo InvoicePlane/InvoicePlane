@@ -74,11 +74,7 @@ class EncryptionKeyLoadingTest extends TestCase
         // Drop the variable from the process environment first so the test
         // is hermetic even when ENCRYPTION_KEY is exported into the shell.
         putenv('ENCRYPTION_KEY');
-        // getenv() may still see Docker-injected env vars; the key assertion
-        // is that env() (used by Crypt) reads from $_ENV, not getenv().
-        if (empty(getenv('ENCRYPTION_KEY'))) {
-            self::assertEmpty(getenv('ENCRYPTION_KEY'));
-        }
+        self::assertEmpty(getenv('ENCRYPTION_KEY'));
 
         // Restore it in $_ENV only, simulating what Dotenv does.
         $_ENV['ENCRYPTION_KEY'] = 'base64:' . base64_encode($this->key);

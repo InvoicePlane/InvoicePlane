@@ -62,10 +62,10 @@ ALTER TABLE `ip_custom_fields` DROP COLUMN `custom_field_column`;
 
 ALTER TABLE `ip_users` ADD COLUMN `user_all_clients` INT(1) NOT NULL DEFAULT 0;
 
-ALTER TABLE `ip_users` ADD COLUMN `user_auth_version` INT(11) UNSIGNED NOT NULL DEFAULT 0 AFTER `user_password`;
+CREATE TABLE IF NOT EXISTS `ip_client_services` (
+  `client_id`  INT NOT NULL,
+  `service_id` INT NOT NULL,
 
-ALTER TABLE `ip_users` ADD COLUMN `user_einvoice_identifier` VARCHAR(255) DEFAULT NULL AFTER `user_tax_code`;
-
-ALTER TABLE `ip_payments` MODIFY `payment_note` LONGTEXT NOT NULL DEFAULT '';
-
-ALTER TABLE `ip_tasks` MODIFY `tax_rate_id` INT(11) NOT NULL DEFAULT 0;
+  PRIMARY KEY (`client_id`, `service_id`),
+  KEY `idx_client_services_service_id` (`service_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
