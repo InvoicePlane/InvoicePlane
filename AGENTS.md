@@ -209,6 +209,26 @@ class per bug, per advisory, or per bug scenario (e.g. no `SetupLockdownTest`, `
 controller-named class instead. Before creating a new test file, check whether a controller-named class already exists for the
 code under test; if it does, add the test there instead.
 
+## Never resolve vulnerability vectors — resolve vulnerability classes
+
+**Never fix only the reported attack vector. Fix the entire class of vulnerability.** A fix that closes one route to a compromise while leaving sibling routes open is not a fix — it is whack-a-mole, and it generates a new GHSA advisory for the same root cause.
+
+Before declaring any security fix complete in this codebase, you must:
+
+1. **Sweep the whole class.** Identify every code path, controller, gateway, model method, and view sink that touches the same asset (e.g. `user_id=1`, SMTP settings, payment gateways, session invalidation). If the same authorization guard, output escape, or input validation is missing anywhere in that class, the fix is incomplete.
+
+2. **Prove it with mutation.** For every guard/condition you add, delete it (replace with `false`/`true`) and run the advisory's tests. Every mutant must be KILLED. A mutant that survives is either a test gap (add a test) or provably equivalent (document why).
+
+3. **Cross-gateway and cross-controller parity.** If PayPal validates `test_mode`/`livemode` in `create_order()` and `capture_preflight()`, Stripe must do the same. If `Users::form()` guards `user_id=1`, then `Users::delete()`, `Users::change_password()`, and `Users/Ajax::save_user_client()` must have the same guard.
+
+4. **No "incomplete fix" language in the changelog.** A changelog row labeled "incomplete fix of", "follow-up to", "duplicate of", or "sibling of" is evidence the previous fix was not complete. If you are about to write such a row, stop — go back and fix the whole class instead.
+
+5. **Tests first, implementation second.** Tests must go red on the vulnerable code before the fix makes them green. A test that passes both before and after the fix is not a security test — it is a placeholder.
+
+6. **No test may be left red.** No GHSA advisory may be considered resolved until its tests pass green on the fixed code and red on the unfixed code (mutation-proven).
+
+See `_notes/half_resolved_vulnerability_analysis-2026-12-27.md` for the full analysis of why InvoicePlane advisories keep getting half-resolved.
+
 ## Extended guidelines
 
 See `.junie/guidelines.md` for detailed guidance on security patterns, DRY principles, and the code review checklist.
