@@ -92,13 +92,19 @@ final class PaymentsControllerTest extends AbstractTestCase
         $this->assertSame(200, $response->statusCode());
     }
     #[Test]
-    public function it_refuses_guest_access_to_another_clients_payment(): void
+    public function it_refuses_peer_admin_payment_for_another_clients_invoice(): void
     {
-        /* Arrange: peer administrator cannot change settings for another client's invoice */
+        /* Arrange: a peer admin tries to pay another client's invoice */
         $clientA = $this->seedClient(['client_name' => 'Client A']);
         $clientB = $this->seedClient(['client_name' => 'Client B']);
         $invoiceId = $this->seedInvoice($clientB, ['invoice_number' => 'INV-B-001']);
-        $this->actingAsAdmin(1); /* Peer administrator */
+        /* Peer administrator (user_type=1 but not user_id=1) */
+        $peerId = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
 
         /* Act: peer admin tries to submit payment for another client's invoice */
         $response = $this->post('/payments/form', [
@@ -110,7 +116,7 @@ final class PaymentsControllerTest extends AbstractTestCase
         ]);
 
         /* Assert: request is refused */
-        $this->assertSame(403, $response->statusCode(), 'Peer admin cannot change payment settings for another client');
+        $this->assertSame(403, $response->statusCode(), 'Peer admin cannot pay another client\'s invoice');
     }
 
 }

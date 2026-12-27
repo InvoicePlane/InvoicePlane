@@ -31,7 +31,7 @@ class Base_Controller extends MX_Controller
 
         // Don't allow non-ajax requests to ajax controllers
         if ($this->ajax_controller && ! $this->input->is_ajax_request()) {
-            exit;
+            show_error('Access denied', 403);
         }
 
         $this->load->helper('url');

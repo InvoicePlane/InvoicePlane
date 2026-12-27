@@ -338,9 +338,19 @@ class Mdl_Clients extends Response_Model
         $user_id   = (int) $CI->session->userdata('user_id');
         $client_id = (int) $client_id;
 
-        // Admin users (type 1) have access to all clients
-        if ($user_type === 1) {
+        // Primary administrator (user_id = 1) has access to all clients
+        if ($user_id === 1) {
             return true;
+        }
+
+        // Other administrators (type 1, not primary) need client assignment
+        if ($user_type === 1) {
+            $CI->load->model('user_clients/mdl_user_clients');
+
+            $user_clients = $CI->mdl_user_clients->assigned_to($user_id)->get()->result();
+            $client_ids = array_map('intval', array_column($user_clients, 'client_id'));
+
+            return in_array($client_id, $client_ids, true);
         }
 
         // Guest users (type 2) - check if client is in their assigned clients

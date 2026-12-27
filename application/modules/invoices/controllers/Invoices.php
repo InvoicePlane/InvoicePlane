@@ -365,6 +365,12 @@ class Invoices extends Admin_Controller
             return;
         }
 
+        // Security: only the primary administrator may delete invoice tax rates
+        // (GHSA-97wx-pmp5-gj77 - cross-document tax-rate deletion).
+        if ((int) $this->session->userdata('user_id') !== 1) {
+            show_error(trans('access_denied'), 403);
+        }
+
         $this->load->model('invoices/mdl_invoice_tax_rates');
         $this->mdl_invoice_tax_rates->delete($invoice_tax_rate_id);
 

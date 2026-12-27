@@ -55,6 +55,19 @@ class Payments extends Admin_Controller
             redirect('payments');
         }
 
+        // Security: only the primary administrator may create payments for
+        // invoices belonging to clients they do not administer
+        // (GHSA-4gpg-v8r4-53x5 - guest payments authorization).
+        $invoice_id = (int) $this->input->post('invoice_id');
+        if ($invoice_id && (int) $this->session->userdata('user_id') !== 1) {
+            $this->load->model('invoices/mdl_invoices');
+            $this->load->model('clients/mdl_clients');
+            $invoice = $this->mdl_invoices->get_by_id($invoice_id);
+            if ($invoice && ! $this->mdl_clients->can_user_access($invoice->client_id)) {
+                show_error(trans('access_denied'), 403);
+            }
+        }
+
         $this->load->model('custom_fields/mdl_payment_custom');
 
         // Serialize concurrent payment submissions for the same invoice (CWE-362/367):

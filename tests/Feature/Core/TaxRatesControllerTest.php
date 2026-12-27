@@ -281,7 +281,13 @@ class TaxRatesControllerTest extends AbstractTestCase
             'tax_rate_id'  => 1,
             'invoice_tax_rate_amount' => '10.00',
         ]);
-        $this->actingAsAdmin(1); /* Peer administrator */
+        /* Peer administrator (user_type=1 but not user_id=1) */
+        $peerId = $this->seedUser([
+            'user_type'  => 1,
+            'user_name'  => 'Peer Admin',
+            'user_email' => 'peer@test.local',
+        ]);
+        $this->actingAsAdmin($peerId);
 
         /* Act: peer admin tries to delete tax rate from another client's invoice */
         $response = $this->post('/invoices/delete_invoice_tax/' . $invoiceB . '/' . $invoiceTaxRateId, [

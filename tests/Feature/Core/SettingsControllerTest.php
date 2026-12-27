@@ -30,7 +30,6 @@ class SettingsControllerTest extends AbstractTestCase
         $this->actingAsAdmin();
         $this->withEnvironment([
             'SETUP_COMPLETED' => 'true',
-            'DISABLE_SETUP'   => 'true',
         ]);
     }
 
