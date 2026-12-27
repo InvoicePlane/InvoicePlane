@@ -20,6 +20,7 @@ final class SessionsControllerTest extends AbstractTestCase
     use SeedsUsers;
 
     #[Test]
+    /* Regression for GHSA-m999-gh8x-38v7: session regenerated on login */
     public function it_regenerates_session_id_on_login(): void
     {
         /* Arrange: create a client and user */

@@ -39,6 +39,7 @@ class SetupControllerTest extends AbstractTestCase
 
     #[Test]
     #[Group('security')]
+    /* Regression for GHSA-pp5w-98m2-gvc8: setup routes locked after setup completed */
     public function it_locks_every_http_setup_route_after_setup_is_completed(): void
     {
         /* Arrange */
@@ -246,6 +247,7 @@ class SetupControllerTest extends AbstractTestCase
         self::assertSame($settingsBefore, $this->databaseCount('ip_settings'), 'No default setting may be (re)installed.');
     }
     #[Test]
+    /* Regression for GHSA-83qx-qhxp-crhc: unauthenticated access to setup wizard refused */
     public function it_refuses_unauthenticated_access_to_setup_wizard(): void
     {
         /* Arrange: unauthenticated guest */

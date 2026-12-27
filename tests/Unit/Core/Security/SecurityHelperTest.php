@@ -244,7 +244,7 @@ class SecurityHelperTest extends TestCase
     public function it_breaks_the_javascript_string_breakout_payload_for_first_day_of_week(): void
     {
         /*
-         * Regression for GHSA-x3r7-qm3m-hc48: first_day_of_week was echoed raw into a
+         * Regression for GHSA-x3r7-qm3m-hc48 / GHSA-7ch9-fxq2-w928: first_day_of_week was echoed raw into a
          * single-quoted JS string literal. A value like 1' + alert(1) + ' must no longer
          * be able to close the literal.
          */

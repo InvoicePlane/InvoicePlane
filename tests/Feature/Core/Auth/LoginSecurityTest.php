@@ -117,6 +117,7 @@ class LoginSecurityTest extends AbstractTestCase
     // -------------------------------------------------------------------------
 
     #[Test]
+    /* Regression for GHSA-jw57-6692-jh2q: deactivated users cannot authenticate */
     public function it_denies_login_for_an_inactive_user_even_with_the_correct_password(): void
     {
         /* Arrange */
@@ -259,6 +260,7 @@ class LoginSecurityTest extends AbstractTestCase
     // -------------------------------------------------------------------------
 
     #[Test]
+    /* Regression for GHSA-vfpg-5x26-6mfw: conditional log guard writes WARNING for security events */
     public function it_blocks_login_attempts_after_exceeding_the_ip_rate_limit(): void
     {
         /* Arrange: a valid user, and an IP that has used up its attempts inside the window */

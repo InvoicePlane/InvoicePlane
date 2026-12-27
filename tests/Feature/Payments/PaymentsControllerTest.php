@@ -92,6 +92,7 @@ final class PaymentsControllerTest extends AbstractTestCase
         $this->assertSame(200, $response->statusCode());
     }
     #[Test]
+    /* Regression for GHSA-4gpg-v8r4-53x5: peer admin cannot pay another client's invoice */
     public function it_refuses_peer_admin_payment_for_another_clients_invoice(): void
     {
         /* Arrange: a peer admin tries to pay another client's invoice */

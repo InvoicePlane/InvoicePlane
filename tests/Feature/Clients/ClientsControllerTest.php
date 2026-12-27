@@ -90,6 +90,7 @@ final class ClientsControllerTest extends AbstractTestCase
         $this->assertSame(404, $response->statusCode());
     }
     #[Test]
+    /* Regression for GHSA-mpf2-5f8v-7pv9: client name and country escaped in views */
     public function it_escapes_client_name_and_country_in_views(): void
     {
         /* Arrange: a client with XSS payload in name and country */

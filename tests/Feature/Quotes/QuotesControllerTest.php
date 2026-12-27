@@ -49,6 +49,7 @@ final class QuotesControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-478q-74x6-2vph: reflected XSS via quote id URL segment blocked */
     public function it_refuses_reflected_xss_via_quote_id_url_segment(): void
     {
         /* Arrange: a real quote exists */
@@ -96,6 +97,7 @@ final class QuotesControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-rjf3-v8q7-8hvg: revoked session cannot approve quotes after password reset */
     public function it_refuses_quote_approval_with_revoked_session_after_password_reset(): void
     {
         /* Arrange: a real quote and a logged-in user */

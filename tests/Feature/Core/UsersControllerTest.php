@@ -433,6 +433,7 @@ class UsersControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-6r23-8rf2-78h3: peer admin cannot delete another user's account */
     public function it_prevents_a_non_primary_admin_from_deleting_another_admin(): void
     {
         /* Arrange */

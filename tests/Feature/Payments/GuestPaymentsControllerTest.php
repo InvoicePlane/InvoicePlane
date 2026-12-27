@@ -85,6 +85,7 @@ class GuestPaymentsControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-qqcx-f449-64q2: guest payment gateway access control */
     public function it_returns_403_for_a_guest_user_with_no_assigned_clients(): void
     {
         /* Arrange: a real guest user, but never linked to any client via ip_user_clients */

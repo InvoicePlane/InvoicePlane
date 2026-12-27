@@ -56,6 +56,7 @@ final class InvoicesControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-478q-74x6-2vph: reflected XSS via invoice id URL segment blocked */
     public function it_refuses_reflected_xss_via_invoice_id_url_segment(): void
     {
         /* Arrange: a real invoice exists */

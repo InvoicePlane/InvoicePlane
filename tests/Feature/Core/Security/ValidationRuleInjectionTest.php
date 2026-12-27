@@ -19,6 +19,7 @@ use Tests\AbstractTestCase;
  * (no system()/exec() call is made from this test).
  *
  * Reported by Rick Weng (@rickwengdev).
+ * Regression for GHSA-vx9q-hxwq-2vv3 / GHSA-xrw3-vmfg-fhj5: validation-rule injection via posted invoice_id / quote_id.
  */
 #[Group('security')]
 final class ValidationRuleInjectionTest extends AbstractTestCase

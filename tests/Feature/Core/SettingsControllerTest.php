@@ -296,6 +296,7 @@ class SettingsControllerTest extends AbstractTestCase
     // -------------------------------------------------------------------------
 
     #[Test]
+    /* Regression for GHSA-f5p4-g442-828c: SMTP password encrypted, never plain text */
     public function it_stores_password_settings_encrypted_never_in_plain_text(): void
     {
         /* Act */
@@ -659,6 +660,7 @@ class SettingsControllerTest extends AbstractTestCase
         $this->databaseUpdate('ip_settings', ['setting_value' => $value], ['setting_key' => $key]);
     }
     #[Test]
+    /* Regression for GHSA-82h8-735g-3pfp: DISABLE_SETUP flag blocks peer-admin settings changes */
     public function it_refuses_peer_admin_changing_settings_when_disable_setup_is_true(): void
     {
         /* Arrange: peer administrator tries to change settings when DISABLE_SETUP is true */
@@ -682,6 +684,7 @@ class SettingsControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-vwmm-rxhr-424r: session cookie Secure flag enforced */
     public function it_ensures_session_cookies_have_secure_flag(): void
     {
         /* Arrange: peer administrator submits settings with encryption key configured */

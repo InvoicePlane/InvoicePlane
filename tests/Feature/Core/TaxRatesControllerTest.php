@@ -269,6 +269,7 @@ class TaxRatesControllerTest extends AbstractTestCase
         $this->assertResponseBodyNotContains($response, 'Secret VAT');
     }
     #[Test]
+    /* Regression for GHSA-97wx-pmp5-gj77: cross-document tax-rate deletion blocked */
     public function it_refuses_deleting_tax_rate_from_another_invoice(): void
     {
         /* Arrange: a peer admin tries to delete a tax rate from another client's invoice */

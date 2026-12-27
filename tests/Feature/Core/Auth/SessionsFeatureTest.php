@@ -235,6 +235,7 @@ class SessionsFeatureTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-wj5p-5jfj-vjxm: IDN email collision in password recovery rejected */
     public function it_rejects_idn_email_collision_in_password_reset(): void
     {
         /* Arrange: a real account with an ASCII domain and an IDN lookalike domain

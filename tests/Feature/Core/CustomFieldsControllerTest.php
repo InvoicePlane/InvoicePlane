@@ -129,6 +129,7 @@ class CustomFieldsControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    /* Regression for GHSA-pmff-6v5p-xpqw: custom_field_table must be allow-listed */
     public function it_rejects_a_custom_field_table_that_is_not_allow_listed(): void
     {
         /* Arrange */
