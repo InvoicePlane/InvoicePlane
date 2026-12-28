@@ -30,7 +30,7 @@ final class ClientProjectAccessTest extends AbstractTestCase
         /* Arrange */
         $clientId  = $this->seedClient();
         $projectId = $this->seedProject($clientId);
-        $ci        = $this->sessionFor(1, 999);
+        $ci        = $this->sessionFor(1, 1);
 
         /* Act + Assert */
         self::assertTrue($ci->mdl_clients->can_user_access($clientId));

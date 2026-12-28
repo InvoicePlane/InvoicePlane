@@ -279,12 +279,11 @@ class ClientsAjaxControllerTest extends AbstractTestCase
         $this->seedClient(['client_name' => 'Should Not Appear', 'client_active' => 1]);
 
         /* Act */
-        // Base_Controller's ajax_controller guard is a bare `exit;`, not a
-        // 404/403 — the response is 200 with an empty body.
         $response = $this->get('/clients/ajax/get_latest');
 
-        /* Assert */
-        self::assertSame('', $response->body());
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
         $this->assertResponseBodyNotContains($response, 'Should Not Appear');
     }
 }

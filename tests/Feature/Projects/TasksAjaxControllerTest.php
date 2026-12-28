@@ -62,8 +62,9 @@ class TasksAjaxControllerTest extends AbstractTestCase
         /* Act */
         $response = $this->post('/tasks/ajax/process_task_selections', []);
 
-        /* Assert */
-        self::assertSame('', $response->body());
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
     }
 
     protected function seedProjectAndTask(array $overrides = []): array

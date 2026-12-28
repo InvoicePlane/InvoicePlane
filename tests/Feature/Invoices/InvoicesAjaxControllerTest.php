@@ -514,8 +514,9 @@ class InvoicesAjaxControllerTest extends AbstractTestCase
         /* Act */
         $response = $this->post('/invoices/ajax/get_recur_start_date', []);
 
-        /* Assert */
-        self::assertSame('', $response->body());
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
     }
 
     // -------------------------------------------------------------------------

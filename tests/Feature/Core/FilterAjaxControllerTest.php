@@ -378,7 +378,8 @@ class FilterAjaxControllerTest extends AbstractTestCase
         /* Act */
         $response = $this->post('/filter/ajax/filter_invoices', ['filter_query' => 'x']);
 
-        /* Assert */
-        self::assertSame('', $response->body());
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
     }
 }

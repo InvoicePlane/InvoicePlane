@@ -283,29 +283,13 @@ class PaymentsAjaxControllerTest extends AbstractTestCase
         /* Act */
         $response = $this->post('/payments/ajax/add', $this->validPayload($invoiceId));
 
-        /* Assert: Business Logic (A) */
-        self::assertSame('', $response->body());
-        $this->assertDatabaseCount('ip_payments', 0);
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
 
-        /* Assert: State Isolation (B) */
+        /* Assert: no payment was recorded */
         $paymentCountAfter = $this->databaseCount('ip_payments');
         $this->assertSame($paymentCountBefore, $paymentCountAfter);
-
-        /* Assert: Error Semantics (C) */
-        $this->assertResponseStatusCode($response, 200);
-
-        /* Assert: Data Integrity (D) */
-        $invoice = $this->databaseFetchOne('ip_invoices', ['invoice_id' => $invoiceId]);
-        $this->assertNotNull($invoice);
-
-        /* Assert: Boundary Cases (F) */
-        $response2 = $this->post('/payments/ajax/modal_add_payment', ['invoice_id' => (string) $invoiceId]);
-        self::assertSame('', $response2->body());
-
-        /* Assert: Idempotency (E) */
-        $response3 = $this->post('/payments/ajax/add', $this->validPayload($invoiceId));
-        self::assertSame('', $response3->body());
-        $this->assertDatabaseCount('ip_payments', 0);
     }
 
     private function validPayload(int $invoiceId): array

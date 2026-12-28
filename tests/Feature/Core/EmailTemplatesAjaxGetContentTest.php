@@ -48,7 +48,8 @@ class EmailTemplatesAjaxGetContentTest extends AbstractTestCase
         /* Act */
         $response = $this->post('/email_templates/ajax/get_content', ['email_template_id' => '1']);
 
-        /* Assert */
-        self::assertSame('', $response->body());
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
     }
 }

@@ -45,8 +45,9 @@ class SettingsAjaxAndVersionsTest extends AbstractTestCase
         /* Act */
         $response = $this->get('/settings/ajax/get_cron_key');
 
-        /* Assert */
-        self::assertSame('', $response->body());
+        /* Assert: non-AJAX requests to an ajax controller are refused with 403 */
+        self::assertResponseStatusCode($response, 403);
+        $this->assertResponseBodyContains($response, 'Access denied');
     }
 
     #[Test]
