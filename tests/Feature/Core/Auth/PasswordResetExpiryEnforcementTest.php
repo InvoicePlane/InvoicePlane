@@ -165,14 +165,14 @@ final class PasswordResetExpiryEnforcementTest extends AbstractTestCase
             $this->databaseRunScript("SET SESSION sql_mode = ''");
             $this->databaseUpdate('ip_users', ['user_passwordreset_token_expiry' => '0000-00-00 00:00:00'], ['user_id' => $userId]);
         } catch (Throwable) {
-            self::markTestSkipped('PARITY-OK: the test database refuses to store a zero-date expiry even with sql_mode lifted.');
+            self::markTestIncomplete('PARITY-OK: the test database refuses to store a zero-date expiry even with sql_mode lifted.');
         } finally {
             $this->databaseRunScript('SET SESSION sql_mode = DEFAULT');
         }
 
         $before = $this->databaseFetchOne('ip_users', ['user_id' => $userId]);
         if (empty($before['user_passwordreset_token_expiry'])) {
-            self::markTestSkipped('PARITY-OK: the database normalised the zero-date expiry to NULL.');
+            self::markTestIncomplete('PARITY-OK: the database normalised the zero-date expiry to NULL.');
         }
 
         /* Act */

@@ -127,7 +127,7 @@ final class SetupModelInstallTest extends TestCase
         // upgrade_046_innodb_conversion() was added in v1.8 and does not exist in develop (v1.7.x).
         $model = new Mdl_Setup();
         if ( ! method_exists($model, 'upgrade_046_innodb_conversion')) {
-            $this->markTestSkipped('upgrade_046_innodb_conversion not present in this branch.');
+            $this->markTestIncomplete('upgrade_046_innodb_conversion not present in this branch.');
         }
 
         $model->install_tables();

@@ -100,7 +100,7 @@ final class SumexTempXmlTest extends TestCase
 
         if (is_writable(STORAGE_TEMP_FOLDER)) {
             chmod(STORAGE_TEMP_FOLDER, $mode);
-            self::markTestSkipped('The process can write to a 0500 directory (running as root); the failure path cannot be exercised.');
+            self::markTestIncomplete('The process can write to a 0500 directory (running as root); the failure path cannot be exercised.');
         }
 
         try {

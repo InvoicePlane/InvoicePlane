@@ -709,4 +709,336 @@ class SettingsControllerTest extends AbstractTestCase
         self::assertStringContainsString($headers['set-cookie'] ?? '', 'Secure', 'Session cookie must have Secure flag');
     }
 
+    // -----------------------------------------------------------------------
+    // Gateway secrets not rendered (formerly GatewaySecretsNotRenderedTest)
+    // -----------------------------------------------------------------------
+
+    #[Test]
+    public function it_never_renders_a_stored_gateway_secret_into_the_settings_page(): void
+    {
+        /* Arrange */
+        $this->actingAsAdmin();
+        $this->setSetting('gateway_stripe_apiKey', 'sk_live_SECRETGATEWAYVALUE123');
+        $this->setSetting('gateway_stripe_apiKeyPublic', 'pk_test_PUBLISHABLE');
+
+        /* Act */
+        $response = $this->get('/settings');
+
+        /* Assert: the field is on the page (positive control), but empty, and the secret is nowhere in the HTML */
+        $this->assertResponseStatusCode($response, 200);
+        self::assertStringContainsString('settings[gateway_stripe_apiKey]', $response->body(), 'The gateway key field must be rendered.');
+        self::assertStringNotContainsString('SECRETGATEWAYVALUE123', $response->body(), 'A stored gateway secret must never be printed into the settings page.');
+        self::assertMatchesRegularExpression('/name="settings\[gateway_stripe_apiKey\]"[^>]*value=""/s', $response->body());
+    }
+
+    #[Test]
+    public function it_still_renders_a_non_secret_gateway_field_with_its_stored_value(): void
+    {
+        /* Arrange */
+        $this->actingAsAdmin();
+        $this->setSetting('gateway_stripe_apiKeyPublic', 'pk_test_PUBLISHABLE');
+
+        /* Act */
+        $response = $this->get('/settings');
+
+        /* Assert: only password-type fields are blanked */
+        self::assertMatchesRegularExpression('/name="settings\[gateway_stripe_apiKeyPublic\]"[^>]*value="pk_test_PUBLISHABLE"/s', $response->body());
+    }
+
+    // -----------------------------------------------------------------------
+    // Settings remove logo (formerly SettingsRemoveLogoGetTest)
+    // -----------------------------------------------------------------------
+
+    #[Test]
+    public function it_does_not_clear_the_logo_setting_on_a_get_request(): void
+    {
+        /* Arrange: a stale logo setting (file absent), which the POST path would happily clear */
+        $this->actingAsAdmin();
+        $this->databaseDelete('ip_settings', ['setting_key' => 'invoice_logo']);
+        $this->databaseInsert('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => 'removed-by-get-probe.png']);
+
+        /* Act */
+        $response = $this->get('/settings/remove_logo/invoice');
+
+        /* Assert: redirected away and the setting survived */
+        self::assertTrue(
+            $response->isRedirect() || $response->statusCode() === 404,
+            'A GET must be refused, not served. Got ' . $response->statusCode()
+        );
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => 'removed-by-get-probe.png']);
+    }
+
+    #[Test]
+    public function it_clears_a_stale_logo_setting_on_a_valid_post_request(): void
+    {
+        /* Arrange: same stale setting, as the positive control */
+        $this->actingAsAdmin();
+        $this->databaseDelete('ip_settings', ['setting_key' => 'invoice_logo']);
+        $this->databaseInsert('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => 'removed-by-post-probe.png']);
+
+        /* Act */
+        $response = $this->postWithValidCsrfToken('/settings/remove_logo/invoice');
+
+        /* Assert */
+        self::assertTrue($response->isRedirect());
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => '']);
+    }
+
+    #[Test]
+    public function it_rejects_an_unknown_logo_type_without_touching_any_setting(): void
+    {
+        /* Arrange */
+        $this->actingAsAdmin();
+        $this->databaseDelete('ip_settings', ['setting_key' => 'invoice_logo']);
+        $this->databaseInsert('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => 'keep-me.png']);
+
+        /* Act: a type outside the allowlist ("invoice", "login") with a valid token */
+        $response = $this->postWithValidCsrfToken('/settings/remove_logo/favicon');
+
+        /* Assert */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        self::assertSame('Invalid file path. Operation not permitted.', $response->sessionValue('alert_error'));
+        self::assertNull($response->sessionValue('alert_success'));
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => 'keep-me.png']);
+    }
+
+    #[Test]
+    public function it_clears_the_login_logo_setting_for_the_login_type_only(): void
+    {
+        /* Arrange */
+        $this->actingAsAdmin();
+        foreach (['login_logo' => 'login-stale.png', 'invoice_logo' => 'invoice-stays.png'] as $key => $value) {
+            $this->databaseDelete('ip_settings', ['setting_key' => $key]);
+            $this->databaseInsert('ip_settings', ['setting_key' => $key, 'setting_value' => $value]);
+        }
+
+        /* Act */
+        $response = $this->postWithValidCsrfToken('/settings/remove_logo/login');
+
+        /* Assert */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'login_logo', 'setting_value' => '']);
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => 'invoice-stays.png']);
+    }
+
+    #[Test]
+    public function it_reports_success_without_error_when_no_logo_is_configured(): void
+    {
+        /* Arrange */
+        $this->actingAsAdmin();
+        $this->databaseDelete('ip_settings', ['setting_key' => 'invoice_logo']);
+        $this->databaseInsert('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => '']);
+
+        /* Act */
+        $response = $this->postWithValidCsrfToken('/settings/remove_logo/invoice');
+
+        /* Assert */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        self::assertSame('Invoice logo successfully removed', $response->sessionValue('alert_success'));
+        self::assertNull($response->sessionValue('alert_error'));
+    }
+
+    // -----------------------------------------------------------------------
+    // SMTP settings primary admin only (formerly SmtpSettingsPrimaryAdminOnlyTest)
+    // -----------------------------------------------------------------------
+
+    #[Test]
+    public function it_refuses_a_peer_administrator_changing_smtp_settings_case_sensitive(): void
+    {
+        /* Arrange: peer administrator (user_type = 1, user_id != 1) */
+        $peerId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Peer Admin',
+            'user_email'         => 'peer@test.local',
+            'user_password'      => password_hash('secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+        $this->actingAsAdmin($peerId);
+
+        /* Act: the peer admin submits SMTP settings */
+        $response = $this->post('/settings', [
+            'settings'   => [
+                'email_send_method'   => 'smtp',
+                'smtp_server_address' => 'attacker-controlled.invalid',
+                'smtp_port'           => '2525',
+                'smtp_security'       => '',
+                'smtp_authentication' => '1',
+                'smtp_username'       => 'attacker@evil.invalid',
+                'smtp_mail_from'      => 'attacker@evil.invalid',
+            ],
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: the request is processed (redirect), but none of the SMTP keys
+         * were persisted. Non-SMTP settings would still be saved. */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'smtp_server_address',
+            'setting_value' => 'attacker-controlled.invalid',
+        ]);
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'email_send_method',
+            'setting_value' => 'smtp',
+        ]);
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'smtp_port',
+            'setting_value' => '2525',
+        ]);
+    }
+
+    #[Test]
+    public function it_refuses_a_peer_administrator_changing_smtp_settings_uppercase_keys(): void
+    {
+        /* Arrange: case-insensitive collation means SMTP_SERVER_ADDRESS collides
+         * with smtp_server_address, so uppercase keys must also be stripped. */
+        $peerId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Peer Admin 2',
+            'user_email'         => 'peer2@test.local',
+            'user_password'      => password_hash('secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+        $this->actingAsAdmin($peerId);
+
+        /* Act: uppercase key variants */
+        $response = $this->post('/settings', [
+            'settings'   => [
+                'SMTP_SERVER_ADDRESS' => 'attacker-controlled.invalid',
+                'SMTP_PORT'           => '2525',
+                'EMAIL_SEND_METHOD'   => 'smtp',
+            ],
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: no SMTP-related key was persisted, in any case */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'smtp_server_address',
+            'setting_value' => 'attacker-controlled.invalid',
+        ]);
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'SMTP_SERVER_ADDRESS',
+            'setting_value' => 'attacker-controlled.invalid',
+        ]);
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'email_send_method',
+            'setting_value' => 'smtp',
+        ]);
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'EMAIL_SEND_METHOD',
+            'setting_value' => 'smtp',
+        ]);
+    }
+
+    #[Test]
+    public function it_refuses_a_peer_administrator_changing_smtp_password(): void
+    {
+        /* Arrange: the stored SMTP password must not be changeable by a peer
+         * administrator, otherwise they could lock out the primary administrator. */
+        $peerId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Peer Admin 3',
+            'user_email'         => 'peer3@test.local',
+            'user_password'      => password_hash('secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+        $this->actingAsAdmin($peerId);
+
+        /* Act */
+        $response = $this->post('/settings', [
+            'settings'   => [
+                'smtp_password' => 'attacker-chosen-password',
+            ],
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'smtp_password',
+            'setting_value' => $this->databaseFetchOne('ip_settings', ['setting_key' => 'smtp_password'])['setting_value'] ?? '',
+        ]);
+    }
+
+    #[Test]
+    public function it_lets_the_primary_administrator_change_smtp_settings(): void
+    {
+        /* Arrange: primary administrator (user_id = 1) */
+        $this->actingAsAdmin(1);
+
+        /* Act */
+        $response = $this->post('/settings', [
+            'settings'   => [
+                'email_send_method'   => 'smtp',
+                'smtp_server_address' => 'mail.example.invalid',
+                'smtp_port'           => '587',
+                'smtp_security'       => 'tls',
+                'smtp_authentication' => '1',
+                'smtp_username'       => 'billing@example.invalid',
+                'smtp_mail_from'      => 'billing@example.invalid',
+            ],
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: all SMTP settings are persisted */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseHas('ip_settings', [
+            'setting_key'   => 'smtp_server_address',
+            'setting_value' => 'mail.example.invalid',
+        ]);
+        $this->assertDatabaseHas('ip_settings', [
+            'setting_key'   => 'email_send_method',
+            'setting_value' => 'smtp',
+        ]);
+        $this->assertDatabaseHas('ip_settings', [
+            'setting_key'   => 'smtp_port',
+            'setting_value' => '587',
+        ]);
+    }
+
+    #[Test]
+    public function it_still_saves_non_smtp_settings_for_a_peer_administrator(): void
+    {
+        /* Arrange: a peer admin may still change other settings (e.g. date_format). */
+        $peerId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Peer Admin 4',
+            'user_email'         => 'peer4@test.local',
+            'user_password'      => password_hash('secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+        $this->actingAsAdmin($peerId);
+
+        /* Act: mix an SMTP key with a non-SMTP key */
+        $response = $this->post('/settings', [
+            'settings'   => [
+                'date_format'         => 'd-m-Y',
+                'smtp_server_address' => 'attacker-controlled.invalid',
+            ],
+            'btn_submit' => '1',
+        ]);
+
+        /* Assert: the non-SMTP setting is saved, the SMTP setting is not */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseHas('ip_settings', [
+            'setting_key'   => 'date_format',
+            'setting_value' => 'd-m-Y',
+        ]);
+        $this->assertDatabaseMissing('ip_settings', [
+            'setting_key'   => 'smtp_server_address',
+            'setting_value' => 'attacker-controlled.invalid',
+        ]);
+    }
 }
