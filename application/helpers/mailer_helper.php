@@ -32,7 +32,7 @@ function mailer_configured(): bool
 function invoice_recipient_email(object $invoice): string
 {
     if (get_setting('email_invoice_to_client_invoice_email') === '1' && ! empty($invoice->client_invoice_email)) {
-        return $invoice->client_invoice_email;
+        return str_replace(' ', '', $invoice->client_invoice_email);
     }
 
     return (string) $invoice->client_email;
