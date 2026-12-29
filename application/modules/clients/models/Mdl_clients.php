@@ -95,6 +95,11 @@ class Mdl_Clients extends Response_Model
                 'label' => trans('email_address'),
                 'rules' => 'trim|valid_emails',
             ],
+            'client_invoice_email' => [
+                'field' => 'client_invoice_email',
+                'label' => trans('client_invoice_email'),
+                'rules' => 'trim|valid_emails',
+            ],
             'client_web' => [
                 'field' => 'client_web',
             ],

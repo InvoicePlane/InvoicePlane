@@ -72,7 +72,7 @@ if (($invoice->client_einvoicing_version ?? '') != '' && ($invoice->client_einvo
 
                 <div class="form-group">
                     <label><?php _trans('to_email'); ?></label>
-                    <p class="form-control-static"><?php echo htmlsc($invoice->client_email); ?></p>
+                    <p class="form-control-static"><?php echo htmlsc($to_email); ?></p>
                 </div>
 
                 <div class="form-group">

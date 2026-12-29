@@ -44,6 +44,20 @@
                         </div>
 
                         <div class="form-group">
+                            <label for="settings[email_invoice_to_client_invoice_email]">
+                                <?php _trans('email_invoice_to_client_invoice_email'); ?>
+                            </label>
+                            <select name="settings[email_invoice_to_client_invoice_email]" id="settings[email_invoice_to_client_invoice_email]"
+                                class="form-control simple-select" data-minimum-results-for-search="Infinity">
+                                <option value="0"><?php _trans('no'); ?></option>
+                                <option value="1" <?php check_select(get_setting('email_invoice_to_client_invoice_email'), '1'); ?>>
+                                    <?php _trans('yes'); ?>
+                                </option>
+                            </select>
+                            <p class="help-block"><?php _trans('email_invoice_to_client_invoice_email_hint'); ?></p>
+                        </div>
+
+                        <div class="form-group">
                             <label for="email_send_method">
                                 <?php _trans('email_send_method'); ?>
                             </label>
