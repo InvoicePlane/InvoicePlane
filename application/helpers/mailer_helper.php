@@ -26,6 +26,19 @@ function mailer_configured(): bool
 }
 
 /**
+ * The address an invoice is sent to: the invoice email address of the client when the
+ * email_invoice_to_client_invoice_email setting is enabled and the client has one, else the client email.
+ */
+function invoice_recipient_email(object $invoice): string
+{
+    if (get_setting('email_invoice_to_client_invoice_email') === '1' && ! empty($invoice->client_invoice_email)) {
+        return str_replace(' ', '', $invoice->client_invoice_email);
+    }
+
+    return (string) $invoice->client_email;
+}
+
+/**
  * Send an invoice via email.
  *
  * @param        $invoice_id

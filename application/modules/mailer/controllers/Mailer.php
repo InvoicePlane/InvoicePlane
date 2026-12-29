@@ -85,6 +85,7 @@ class Mailer extends Admin_Controller
                 'custom_fields'           => $custom_fields,
                 'pdf_templates'           => $this->mdl_templates->get_invoice_templates(),
                 'invoice'                 => $invoice,
+                'to_email'                => invoice_recipient_email($invoice),
                 'default_from_email'      => $default_from_email,
             ]
         );
@@ -173,7 +174,7 @@ class Mailer extends Admin_Controller
         $subject      = $this->input->post('subject');
         $body         = $this->input->post('body');
 
-        $to = $invoice->client_email;
+        $to = invoice_recipient_email($invoice);
 
         $from_email = get_setting('smtp_mail_from');
         if (empty($from_email)) {

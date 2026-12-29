@@ -212,7 +212,7 @@ class Cron extends Base_Controller
                     : $tpl->email_template_subject;
 
                 $pdf_template = $tpl->email_template_pdf_template;
-                $to           = $invoice->client_email;
+                $to           = invoice_recipient_email($invoice);
                 $cc           = $tpl->email_template_cc;
                 $bcc          = $tpl->email_template_bcc;
 
