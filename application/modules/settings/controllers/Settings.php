@@ -55,6 +55,49 @@ class Settings extends Admin_Controller
         if ($this->input->post('settings')) {
             $settings = $this->input->post('settings');
 
+            // Security: setting_key uses a case-insensitive collation (utf8mb3_general_ci), so
+            // a case-variant key (SMTP_SERVER_ADDRESS) both slips past the case-sensitive ===
+            // key comparisons further down and, once a second request updates by the variant,
+            // lands the submitted value on the canonical row as well (the double-write warned
+            // about in the GHSA-wg8v-q9w9-w923 report). Normalize every submitted key to its
+            // stored form before any validation or write, and refuse a batch whose keys
+            // collide after normalization.
+            $stored_setting_keys = array_keys($this->mdl_settings->settings);
+            $normalized          = [];
+            $canonical_seen      = [];
+            $collision           = false;
+
+            foreach ($settings as $key => $value) {
+                $key_str   = (string) $key;
+                $canonical = $key_str;
+
+                foreach ($stored_setting_keys as $stored_key) {
+                    if (strcasecmp((string) $stored_key, $key_str) === 0) {
+                        $canonical = (string) $stored_key;
+                        break;
+                    }
+                }
+
+                $lower = mb_strtolower($canonical);
+                if (isset($canonical_seen[$lower])) {
+                    $collision = true;
+                    break;
+                }
+
+                $canonical_seen[$lower] = true;
+                $normalized[$canonical] = $value;
+            }
+
+            if ($collision) {
+                log_message('error', 'Settings batch refused: case-colliding setting keys submitted by user ' . (int) $this->session->userdata('user_id'));
+                $this->session->set_flashdata('alert_error', trans('invalid_value_for_field'));
+                redirect('settings');
+
+                return;
+            }
+
+            $settings = $normalized;
+
             // Security: only the primary administrator may change mail transport settings.
             // A secondary administrator pointing SMTP at a host they control can intercept
             // password-reset messages and obtain the stored SMTP password (GHSA-wg8v-q9w9-w923).
@@ -80,14 +123,7 @@ class Settings extends Admin_Controller
                     }
                 }
                 if ($has_smtp_keys && empty(env('ENCRYPTION_KEY'))) {
-                    unset($settings['email_send_method']);
-                    unset($settings['smtp_server_address']);
-                    unset($settings['smtp_port']);
-                    unset($settings['smtp_security']);
-                    unset($settings['smtp_authentication']);
-                    unset($settings['smtp_username']);
-                    unset($settings['smtp_mail_from']);
-                    unset($settings['smtp_password']);
+                    unset($settings['email_send_method'], $settings['smtp_server_address'], $settings['smtp_port'], $settings['smtp_security'], $settings['smtp_authentication'], $settings['smtp_username'], $settings['smtp_mail_from'], $settings['smtp_password']);
                 }
             }
 

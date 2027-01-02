@@ -428,6 +428,74 @@ class SettingsControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    public function it_refuses_a_case_variant_key_bypassing_first_day_of_week_validation(): void
+    {
+        /*
+         * Whack-a-mole sweep of the case-insensitive setting_key collation
+         * (utf8mb3_general_ci): the === key comparisons below the save loop are case sensitive,
+         * so settings[FIRST_DAY_OF_WEEK] skipped the allowlist. As warned in the
+         * GHSA-wg8v-q9w9-w923 report, the double-write then lands the unvalidated value on the
+         * canonical row. The payload must be refused, not merely escaped at render time.
+         */
+
+        /* Arrange */
+        $this->setSetting('cron_key', 'original-cron-key');
+        $this->setSetting('first_day_of_week', '0');
+        $payload = "1' + window['ale'+'rt']('XSS') + '";
+
+        /* Act */
+        $response = $this->post('/settings', ['settings' => ['FIRST_DAY_OF_WEEK' => $payload, 'cron_key' => 'must-not-be-saved'], 'btn_submit' => '1']);
+
+        /* Assert: refused before any write, in either casing */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseMissing('ip_settings', ['setting_key' => 'first_day_of_week', 'setting_value' => $payload]);
+        $this->assertDatabaseMissing('ip_settings', ['setting_key' => 'FIRST_DAY_OF_WEEK', 'setting_value' => $payload]);
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'cron_key', 'setting_value' => 'original-cron-key']);
+    }
+
+    #[Test]
+    public function it_refuses_a_case_variant_logo_key_bypassing_filename_validation(): void
+    {
+        /* Arrange: the canonical row exists, as it does on any install with a logo configured */
+        $this->setSetting('cron_key', 'original-cron-key');
+        $this->setSetting('invoice_logo', 'legit-logo.png');
+
+        /* Act: INVOICE_LOGO skips the === 'invoice_logo' validate_safe_filename() check */
+        $response = $this->post('/settings', ['settings' => ['INVOICE_LOGO' => '../../evil.png', 'cron_key' => 'must-not-be-saved'], 'btn_submit' => '1']);
+
+        /* Assert */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseMissing('ip_settings', ['setting_key' => 'INVOICE_LOGO', 'setting_value' => '../../evil.png']);
+        $this->assertDatabaseMissing('ip_settings', ['setting_key' => 'invoice_logo', 'setting_value' => '../../evil.png']);
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'cron_key', 'setting_value' => 'original-cron-key']);
+    }
+
+    #[Test]
+    public function it_normalizes_a_valid_case_variant_key_to_the_stored_form(): void
+    {
+        /*
+         * Positive control: a case-variant key carrying a VALID value is normalized to the
+         * canonical stored form, so the setting still saves (under the lowercase key) and no
+         * duplicate case-variant row is created.
+         */
+
+        /* Arrange */
+        $this->setSetting('first_day_of_week', '0');
+
+        /* Act */
+        $response = $this->post('/settings', ['settings' => ['FIRST_DAY_OF_WEEK' => '1'], 'btn_submit' => '1']);
+
+        /* Assert */
+        $this->assertResponseRedirectsToRoute($response, 'settings');
+        $this->assertDatabaseHas('ip_settings', ['setting_key' => 'first_day_of_week', 'setting_value' => '1']);
+
+        // Case-sensitive: the collation makes setting_key = 'FIRST_DAY_OF_WEEK' match the
+        // lowercase row too, so check the exact stored form with BINARY.
+        $variant_rows = $this->databaseSelect('SELECT COUNT(*) AS c FROM ip_settings WHERE setting_key = BINARY ?', ['FIRST_DAY_OF_WEEK']);
+        self::assertSame(0, (int) $variant_rows[0]['c'], 'A case-variant key must be normalized, not stored as a duplicate row.');
+    }
+
+    #[Test]
     #[DataProvider('invalidAdminSettingValues')]
     public function it_refuses_an_invalid_admin_setting_and_saves_none_of_the_batch(string $key, string $value): void
     {
