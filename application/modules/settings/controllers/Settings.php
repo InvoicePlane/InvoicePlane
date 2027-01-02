@@ -118,6 +118,17 @@ class Settings extends Admin_Controller
                             redirect('settings');
                         }
                     }
+                    // Security: Validate date_format to prevent stored XSS via attribute breakout in date fields (CWE-79)
+                    // Validate against the 12 predefined date formats rendered in the UI select,
+                    // matching the same allowlist used by date_formats() in date_helper.php.
+                    if ($key === 'date_format') {
+                        if ( ! is_string($value) || ! array_key_exists($value, date_formats())) {
+                            $safe_value = is_scalar($value) ? sanitize_for_logging((string) $value) : '[non-scalar]';
+                            log_message('error', sprintf('Invalid date_format value attempted by user %d: %s', $this->session->userdata('user_id'), $safe_value));
+                            $this->session->set_flashdata('alert_error', trans('invalid_value_for_field'));
+                            redirect('settings');
+                        }
+                    }
                     $batch_settings[$key] = $value;
                 }
 
