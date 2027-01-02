@@ -318,10 +318,6 @@ class View extends Base_Controller
         // request: active flag, role and password fingerprint. A password change or
         // reset must end this session, the same way User_Controller/Guest_Controller
         // do for every other guest-facing action.
-        // Re-validate the session against the authoritative ip_users record on every
-        // request: active flag, role and password fingerprint. A password change or
-        // reset must end this session, the same way User_Controller/Guest_Controller
-        // do for every other guest-facing action.
         $this->load->helper('ip_security');
         revalidate_user_session('2');
 
@@ -330,8 +326,6 @@ class View extends Base_Controller
 
         // Get guest user's assigned clients
         $user_clients_result = $this->mdl_user_clients->assigned_to($this->session->userdata('user_id'))->get()->result();
-        file_put_contents('/tmp/view_debug.log', 'DEBUG validate: user_clients_count=' . count($user_clients_result) . ' user_id=' . $this->session->userdata('user_id') . "\n", FILE_APPEND);
-        fwrite(STDERR, 'DEBUG validate: user_clients_count=' . count($user_clients_result) . "\n");
         $user_clients = [];
         foreach ($user_clients_result as $user_client) {
             $user_clients[$user_client->client_id] = $user_client->client_id;
