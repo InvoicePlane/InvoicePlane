@@ -108,4 +108,73 @@ final class ClientsControllerTest extends AbstractTestCase
         $this->assertResponseBodyNotContains($response, '<script>alert("xss")</script>');
     }
 
+    #[Test]
+    public function it_refuses_a_client_country_that_is_not_a_country_code(): void
+    {
+        /*
+         * Write side of GHSA-mpf2-5f8v-7pv9: client_country was only trimmed. The
+         * form offers a select2 of country codes, so the save refuses anything
+         * outside the country list — defence in depth behind the sink-side escape.
+         */
+
+        /* Arrange */
+        $clientId = $this->seedClient(['client_country' => 'US']);
+        $payload  = '<xmp><p title="</xmp><svg onload=alert(1)>">';
+
+        /* Act */
+        $response = $this->post('/clients/form/' . $clientId, [
+            'client_name'    => 'Country Allowlist Client',
+            'client_address' => '123 Allowlist St',
+            'client_city'    => 'Allowlist City',
+            'client_state'   => 'US',
+            'client_zip'     => '12345',
+            'client_country' => $payload,
+            'client_phone'   => '555-1234',
+            'client_fax'     => '',
+            'client_website' => '',
+            'client_tax_id'  => '',
+            'client_currency' => 'USD',
+        ]);
+
+        /* Assert: the stored country is unchanged and the payload never lands */
+        $this->assertDatabaseHas('ip_clients', ['client_id' => $clientId, 'client_country' => 'US']);
+        $this->assertDatabaseMissing('ip_clients', ['client_id' => $clientId, 'client_country' => $payload]);
+    }
+
+    #[Test]
+    public function it_escapes_the_user_name_in_the_einvoicing_user_list(): void
+    {
+        /*
+         * Regression for GHSA-mpf2-5f8v-7pv9 (second sink): the e-invoicing user
+         * checklist on the client view passed user_name to anchor(), which
+         * concatenates its title without escaping. xss_clean() is bypassable
+         * (<xmp> is not in its naughty-tag list), so a payload planted in a user
+         * name executed in every other administrator's session opening this page.
+         */
+
+        /* Arrange */
+        $this->databaseInsertOrIgnore('ip_settings', ['setting_key' => 'einvoicing', 'setting_value' => '1']);
+        $payload = '<xmp><p title="</xmp><svg onload=alert(1)>">';
+        $this->databaseInsert('ip_users', [
+            'user_name'          => $payload,
+            'user_password'      => password_hash('peer-secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_email'         => 'peer-einv@test.local',
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+        $clientId = $this->seedClient();
+        $this->actingAsAdmin(1);
+
+        /* Act */
+        $response = $this->get('/clients/view/' . $clientId);
+
+        /* Assert: the payload never reaches the page as markup */
+        $this->assertResponseOk($response);
+        $this->assertResponseBodyNotContains($response, '<xmp>');
+        $this->assertResponseBodyNotContains($response, '<svg onload=alert(1)>');
+        $this->assertResponseBodyContains($response, '&lt;xmp&gt;');
+    }
 }
