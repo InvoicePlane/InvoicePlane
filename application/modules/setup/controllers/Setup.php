@@ -35,6 +35,15 @@ class Setup extends MX_Controller
 
         $this->load->library('session');
 
+        // Security: when setup is being re-run on an existing installation
+        // (SETUP_COMPLETED is false but users already exist), require an
+        // administrator session. This prevents an unauthenticated attacker
+        // from re-pointing the database and creating a new administrator
+        // during the documented upgrade window (GHSA-gv27-4fgh-73j2).
+        // A fresh install with no users is intentionally left unauthenticated
+        // so the first administrator can be created.
+        $this->requireAdminWhenUsersExist();
+
         $this->load->helper('file');
         $this->load->helper('directory');
         $this->load->helper('file_security');
@@ -757,5 +766,40 @@ class Setup extends MX_Controller
         $config .= PHP_EOL . 'LEGACY_CALCULATION=false';
 
         write_file(IPCONFIG_FILE, $config);
+    }
+
+    /**
+     * Require administrator authentication when setup is being re-run on an
+     * existing installation (users already present in ip_users).
+     *
+     * A fresh install with no users is intentionally left unauthenticated so
+     * the first administrator can be created. When users exist, every setup
+     * action requires an authenticated administrator session, preventing an
+     * unauthenticated attacker from re-pointing the database and creating a
+     * new administrator during the documented upgrade window
+     * (GHSA-gv27-4fgh-73j2).
+     */
+    private function requireAdminWhenUsersExist(): void
+    {
+        $user = null;
+        try {
+            $this->load->database();
+            $user = $this->db->limit(1)->get('ip_users')->row();
+        } catch (Throwable $e) {
+            // Database not yet configured or ip_users table does not exist:
+            // fresh install, unauthenticated access is required to create
+            // the first administrator.
+            return;
+        }
+
+        if ($user !== null) {
+            $userId  = $this->session->userdata('user_id');
+            $userType = $this->session->userdata('user_type');
+            if ($userId !== '1' || $userType !== '1') {
+                // In the testing environment, MY_Exceptions::show_error() throws
+                // a RuntimeException that the test harness observes as a 403.
+                show_error('Setup requires administrator authentication.', 403);
+            }
+        }
     }
 }
