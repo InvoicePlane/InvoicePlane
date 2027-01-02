@@ -259,4 +259,80 @@ class NginxDenyRulesTest extends TestCase
         self::assertLessThan($phpFilesDeny, $denyPos, 'The /application/ deny must stand before the PHP-files deny.');
         self::assertLessThan($plainPhp, $denyPos, 'The /application/ deny must stand before the .php handler location.');
     }
+
+    #[Test]
+    public function it_denies_dotfiles_in_nginx(): void
+    {
+        /*
+         * Regression for GHSA-83qx-qhxp-crhc: nginx serves every file that
+         * exists under the web root and ignores .htaccess, so dot files
+         * (.git/, .env-style files) must be refused by an explicit block.
+         * .well-known stays reachable for Let's Encrypt.
+         */
+
+        /* Arrange */
+        $nginxConfig = $this->rootPath . '/resources/docker/nginx/invoiceplane.conf';
+        $content     = (string) file_get_contents($nginxConfig);
+
+        /* Assert */
+        self::assertMatchesRegularExpression(
+            '/location\s+~\s*\(\^\|\/\)\\\.\(\?!well-known\(\/\|\$\)\)\s*\{\s*return\s+404;/',
+            $content,
+            'The nginx config must deny dot files with a 404 (GHSA-83qx-qhxp-crhc), excepting .well-known.'
+        );
+
+        $denyPos = strpos($content, '(?!well-known');
+        $phpPos  = strpos($content, 'location ~ \.php$ {');
+        self::assertLessThan($phpPos, $denyPos, 'The dot-file deny must stand before the .php handler location.');
+    }
+
+    #[Test]
+    public function it_denies_project_files_in_nginx(): void
+    {
+        /* Arrange */
+        $nginxConfig = $this->rootPath . '/resources/docker/nginx/invoiceplane.conf';
+        $content     = (string) file_get_contents($nginxConfig);
+
+        /* Assert */
+        self::assertMatchesRegularExpression(
+            '/location\s+~\*\s*\^\/\+\(composer\\\.\(json\|lock\)[^;]*return\s+404;/s',
+            $content,
+            'The nginx config must deny project files (composer.json, *.md, ipconfig.php copies, ...) with a 404 (GHSA-83qx-qhxp-crhc).'
+        );
+
+        self::assertStringContainsString(
+            'ipconfig\.php[^/]*',
+            $content,
+            'The project-file deny must cover ipconfig.php and every copy of it (database credentials).'
+        );
+
+        $denyPos = strpos($content, 'composer\.(json|lock)');
+        $phpPos  = strpos($content, 'location ~ \.php$ {');
+        self::assertLessThan($phpPos, $denyPos, 'The project-file deny must stand before the .php handler location.');
+    }
+
+    #[Test]
+    public function it_denies_php_files_except_index_in_nginx(): void
+    {
+        /*
+         * The front controller is the one PHP file that is reachable; any
+         * other .php under the web root (a stray config.php, an uploaded
+         * shell) must be refused before the handler sees it.
+         */
+
+        /* Arrange */
+        $nginxConfig = $this->rootPath . '/resources/docker/nginx/invoiceplane.conf';
+        $content     = (string) file_get_contents($nginxConfig);
+
+        /* Assert */
+        self::assertMatchesRegularExpression(
+            '/location\s+~\*\s*\^\/\+\(\?!index\\\.php\(\/\|\$\)\)\.\*\\\.php\(\/\|\$\)\s*\{\s*return\s+404;/s',
+            $content,
+            'The nginx config must deny every .php except the front controller with a 404 (GHSA-83qx-qhxp-crhc).'
+        );
+
+        $denyPos = strpos($content, '(?!index\.php');
+        $phpPos  = strpos($content, 'location ~ \.php$ {');
+        self::assertLessThan($phpPos, $denyPos, 'The PHP deny must stand before the .php handler location.');
+    }
 }
