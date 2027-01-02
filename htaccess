@@ -2,7 +2,13 @@
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  
+
+  ### Never serve dot files: .git/ carries the full repository history and the
+  ### remote URLs, .env-style files carry credentials. .well-known stays reachable
+  ### (Let's Encrypt). The rule answers 404 before the catch-all rewrite below, so
+  ### a dot path is not even handed to the front controller. (GHSA-597g-v5cf-ffgj)
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [R=404,L]
+
   ### uncomment to force HTTPS
   # RewriteCond %{HTTPS} off
   # RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
