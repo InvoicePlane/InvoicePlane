@@ -127,6 +127,99 @@ class UsersAjaxControllerTest extends AbstractTestCase
     }
 
     // -------------------------------------------------------------------------
+    // modal_add_user_client — object-level authorization (GHSA-ppgp-rvmx-2wp5)
+    // -------------------------------------------------------------------------
+
+    #[Test]
+    public function it_refuses_a_peer_admin_from_opening_the_user_client_modal_for_another_user(): void
+    {
+        /* Arrange */
+        $attackerId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Peer Admin',
+            'user_password'      => password_hash('peer-secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_email'         => 'peer-admin@test.local',
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+
+        $victimId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Primary Admin',
+            'user_password'      => password_hash('victim-secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_email'         => 'victim-admin@test.local',
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+
+        $secretClientName = 'Confidential Client ' . bin2hex(random_bytes(3));
+        $clientId         = $this->seedClient(['client_name' => $secretClientName]);
+        $this->databaseInsert('ip_user_clients', ['user_id' => $victimId, 'client_id' => $clientId]);
+
+        $this->actingAsAdmin($attackerId);
+
+        /* Act: the peer admin reads the primary admin's assignments through the modal */
+        $response = $this->ajax('GET', '/users/ajax/modal_add_user_client/' . $victimId);
+
+        /* Assert */
+        self::assertSame(403, $response->statusCode(), 'A peer admin must not read another user\'s client assignments.');
+        $this->assertResponseBodyNotContains($response, $secretClientName);
+        $this->assertResponseBodyNotContains($response, 'modal_user_client');
+    }
+
+    #[Test]
+    public function it_allows_a_peer_admin_to_open_the_user_client_modal_for_their_own_account(): void
+    {
+        /* Arrange */
+        $userId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Peer Self',
+            'user_password'      => password_hash('peer-secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_email'         => 'peer-self@test.local',
+            'user_type'          => 1,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->actingAsAdmin($userId);
+
+        /* Act */
+        $response = $this->ajax('GET', '/users/ajax/modal_add_user_client/' . $userId);
+
+        /* Assert: positive control — the right thing was served */
+        self::assertSame(200, $response->statusCode(), 'Body: ' . substr($response->body(), 0, 300));
+    }
+
+    #[Test]
+    public function it_allows_the_primary_admin_to_open_the_user_client_modal_for_any_user(): void
+    {
+        /* Arrange */
+        $userId = $this->databaseInsert('ip_users', [
+            'user_name'          => 'Target User',
+            'user_password'      => password_hash('secret', PASSWORD_DEFAULT),
+            'user_psalt'         => bin2hex(random_bytes(10)),
+            'user_email'         => 'target@test.local',
+            'user_type'          => 2,
+            'user_active'        => 1,
+            'user_date_created'  => date('Y-m-d H:i:s'),
+            'user_date_modified' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->actingAsAdmin();
+
+        /* Act */
+        $response = $this->ajax('GET', '/users/ajax/modal_add_user_client/' . $userId);
+
+        /* Assert: positive control — the primary admin may open the modal for anyone */
+        self::assertSame(200, $response->statusCode(), 'Body: ' . substr($response->body(), 0, 300));
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
