@@ -30,7 +30,7 @@ Thanks to [@1icarus2](https://github.com/1icarus2), [@Iweisc](https://github.com
 [@Char0n1507](https://github.com/Char0n1507), [@yeshwanthmoota](https://github.com/yeshwanthmoota), [@baozongwi](https://github.com/baozongwi),
 [@polybjorn](https://github.com/polybjorn), [@PLpaPLpa](https://github.com/PLpaPLpa), [@0raN9ewww](https://github.com/0raN9ewww),
 [@mattmumford-git](https://github.com/mattmumford-git), [@ali-iltizar](https://github.com/ali-iltizar),
-[@imgolamrabbani](https://github.com/imgolamrabbani), and
+[@imgolamrabbani](https://github.com/imgolamrabbani), [@smithdesign77](https://github.com/smithdesign77), and
 [@krishnan-tech](https://github.com/krishnan-tech) for responsibly disclosing the issues resolved or
 in progress in this release. A special thanks to [@Iweisc](https://github.com/Iweisc) for the detailed,
 reproducible bug reports (payment status, recurring start date and item deletion discount) listed
@@ -222,6 +222,8 @@ exposure and for the URL Rewrite rules that the shipped `web.config` is built on
 - **Password-reset link went to the requested address instead of the account's own (account takeover):** `Sessions::passwordreset()` looked the account up by `ip_users.user_email` and mailed the reset link to the address typed in the request. The column's accent-insensitive collation treats `owner@bücher.example` and `owner@bucher.example` as equal, so an unauthenticated attacker who controlled a mailbox on the look-alike ASCII domain received a valid reset token for the account stored under the internationalized domain and could set a new password for it, with no action by the owner. **Fix:** the link is mailed to the stored address of the matched account only, and the token is saved by `user_id` instead of by the submitted address. Thanks to [@Taxanehh](https://github.com/Taxanehh) for responsible disclosure. ([GHSA-wj5p-5jfj-vjxm](https://github.com/InvoicePlane/InvoicePlane/security/advisories/GHSA-wj5p-5jfj-vjxm), [#1905](https://github.com/InvoicePlane/InvoicePlane/pull/1905))
 
 ### Bug fixes
+
+- [#1846](https://github.com/InvoicePlane/InvoicePlane/issues/1846) — **E-invoice generation with invoice-level taxes produced a silent total divergence:** invoice-level taxes (only applicable in legacy calculation mode) were counted in the PDF total but omitted from the generated e-invoice (UBL/CII) XML, so the same invoice showed different totals in its two formats. `invoice_has_invoice_level_taxes()` now detects nonzero invoice-level tax rows, the invoice view warns when e-invoicing is active, and `Invoices::generate_xml()` refuses generation with HTTP 400 and an actionable message explaining that the invoice-level taxes must be removed in favour of per-line VAT (`LEGACY_CALCULATION=false`). The XML generator also logs a warning for any remaining path that reaches it. Thanks to [@smithdesign77](https://github.com/smithdesign77) for reporting the issue.
 
 - **Deleting an invoice or quote item through another document's URL removed the item:** `invoices/ajax/delete_item/<id>` and `quotes/ajax/delete_item/<id>` only checked that the document in the URL exists, then deleted the posted item id whichever document it belonged to, so one invoice's (or quote's) URL could remove a line of another and leave that document's totals stale. The item must now belong to the document named in the URL; any other combination answers `success: 0` and deletes nothing.
 
