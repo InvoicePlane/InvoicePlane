@@ -79,7 +79,7 @@ class Mdl_Clients extends Response_Model
             ],
             'client_country' => [
                 'field' => 'client_country',
-                'rules' => 'trim',
+                'rules' => 'trim|callback_allowlisted_country',
             ],
             'client_phone' => [
                 'field' => 'client_phone',
@@ -211,6 +211,33 @@ class Mdl_Clients extends Response_Model
         }
 
         return true;
+    }
+
+    /**
+     * GHSA-mpf2-5f8v-7pv9: client_country is free text in the database, but the
+     * form offers a select2 of country codes. Allow-list the stored value against
+     * the same country list get_country_name() reads, so a payload can never be
+     * planted through this field — defence in depth behind the sink-side escape
+     * in partial_client_address.php.
+     *
+     * @param mixed $country
+     */
+    public function allowlisted_country($country): bool
+    {
+        // Empty is allowed (the field is optional)
+        if ($country === null || $country === '' || $country === []) {
+            return true;
+        }
+
+        $this->load->helper('country_helper');
+
+        if (is_string($country) && array_key_exists($country, get_country_list(trans('cldr')))) {
+            return true;
+        }
+
+        $this->form_validation->set_message('allowlisted_country', trans('invalid_value_for_field'));
+
+        return false;
     }
 
     public function db_array()
