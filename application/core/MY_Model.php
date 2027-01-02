@@ -207,6 +207,64 @@ class MY_Model extends CI_Model
     }
 
     /**
+     * The real column names of the model's table, cached for the request.
+     *
+     * @return string[]
+     */
+    protected function tableColumns(): array
+    {
+        static $cache = [];
+
+        if ( ! isset($cache[$this->table])) {
+            $cache[$this->table] = $this->db->list_fields($this->table);
+        }
+
+        return $cache[$this->table];
+    }
+
+    /**
+     * Keep only the keys that are actual columns of the model's table; discard
+     * everything else. Request-derived data (e.g. the decoded `items` JSON of
+     * invoices/ajax/save and quotes/ajax/save) can carry arbitrary property
+     * names, and the query builder's identifier protection returns names that
+     * contain a parenthesis or quote untouched, so an unknown key can close the
+     * column list and inject SQL (GHSA-pmff-6v5p-xpqw, CWE-89). Values are
+     * escaped by the builder; identifier NAMES never are.
+     *
+     * The input shape (object or array) is preserved so callers that inspect
+     * $db_array after save() keep working.
+     *
+     * @param array<object>|object|null $db_array
+     * @return array<object>|object|null
+     */
+    protected function filterDbArrayToColumns($db_array)
+    {
+        if ($db_array === null || ! (is_array($db_array) || is_object($db_array))) {
+            return $db_array;
+        }
+
+        $columns = $this->tableColumns();
+
+        if (is_object($db_array)) {
+            foreach (array_keys(get_object_vars($db_array)) as $key) {
+                if ( ! in_array($key, $columns, true)) {
+                    unset($db_array->{$key});
+                }
+            }
+
+            return $db_array;
+        }
+
+        foreach (array_keys($db_array) as $key) {
+            if ( ! in_array($key, $columns, true)) {
+                unset($db_array[$key]);
+            }
+        }
+
+        return $db_array;
+    }
+
+    /**
      * Function to save an entry to the database.
      */
     public function save($id = null, $db_array = null)
