@@ -43,6 +43,16 @@ class Payment_Information extends Base_Controller
             redirect('guest'); // /invoices
         }
 
+        // Security: the enable_online_payments master switch gates the entire public
+        // payment workflow (GHSA-82h8-735g-3pfp). Hiding the payment link in a view is
+        // not server-side authorization: with the master off, no payment UI or gateway
+        // configuration is served — even when an individual gateway is enabled and the
+        // invoice is payable. The gateway controllers enforce the same switch through
+        // their _gatewayAvailable() helpers.
+        if ((int) get_setting('enable_online_payments') !== 1) {
+            show_404();
+        }
+
         // Check if the invoice is payable
         if ($invoice->invoice_balance == 0) {
             if ($this->session->user_id) {
