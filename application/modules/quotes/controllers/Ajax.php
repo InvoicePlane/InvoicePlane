@@ -276,7 +276,7 @@ class Ajax extends Admin_Controller
         $data = [
             'invoice_groups' => $this->mdl_invoice_groups->get()->result(),
             'tax_rates'      => $this->mdl_tax_rates->get()->result(),
-            'quote_id'       => $this->security->xss_clean($this->input->post('quote_id')),
+            'quote_id'       => (int) $this->input->post('quote_id'),
             'quote'          => $this->mdl_quotes->where('ip_quotes.quote_id', $this->input->post('quote_id'))->get()->row(),
             'client'         => $this->mdl_clients->get_by_id($this->input->post('client_id')),
         ];
@@ -325,8 +325,8 @@ class Ajax extends Admin_Controller
         $this->load->model('users/mdl_users');
 
         $data = [
-            'user_id'  => $this->security->xss_clean($this->input->post('user_id')),
-            'quote_id' => $this->security->xss_clean($this->input->post('quote_id')),
+            'user_id'  => (int) $this->input->post('user_id'),
+            'quote_id' => (int) $this->input->post('quote_id'),
             'users'    => $this->mdl_users->get_latest(),
         ];
 
@@ -341,7 +341,7 @@ class Ajax extends Admin_Controller
         ]);
 
         // Get the user ID
-        $user_id = $this->security->xss_clean($this->input->post('user_id'));
+        $user_id = (int) $this->input->post('user_id');
         $user    = $this->mdl_users->where('ip_users.user_id', $user_id)->get()->row();
 
         if ( ! empty($user)) {
@@ -375,7 +375,7 @@ class Ajax extends Admin_Controller
 
         $data = [
             'client_id' => $this->security->xss_clean($this->input->post('client_id')),
-            'quote_id'  => $this->security->xss_clean($this->input->post('quote_id')),
+            'quote_id'  => (int) $this->input->post('quote_id'),
             'clients'   => $this->mdl_clients->get_latest(),
         ];
 
