@@ -218,4 +218,45 @@ class NginxDenyRulesTest extends TestCase
             'uploads/customer_files/.htaccess must include Deny from all; (Apache protection when nginx config is absent).'
         );
     }
+
+    #[Test]
+    public function it_denies_nginx_access_to_the_application_directory(): void
+    {
+        /*
+         * Regression for GHSA-vfpg-5x26-6mfw: the log writer only prepends the
+         * direct-access guard when it creates the file itself, so log files
+         * truncated by rotation or pre-created keep receiving request-influenced
+         * lines. The shipped nginx config passed existing files under
+         * /application/ — including application/logs/log-<date>.php — to the PHP
+         * handler, so those files executed. The deny block must cover
+         * /application/ and must be evaluated before any PHP handler location
+         * (nginx tries regex locations in file order).
+         */
+
+        /* Arrange */
+        $nginxConfig = $this->rootPath . '/resources/docker/nginx/invoiceplane.conf';
+
+        /* Act */
+        $content = (string) file_get_contents($nginxConfig);
+
+        /* Assert */
+        self::assertFileExists($nginxConfig);
+
+        self::assertMatchesRegularExpression(
+            '/\(application\|[^;]*return\s+404;/s',
+            $content,
+            'The nginx config must deny /application/ with a 404 (GHSA-vfpg-5x26-6mfw: log files must never be executed).'
+        );
+
+        // The deny must stand before the PHP handler locations, or the handler wins.
+        $denyPos      = strpos($content, '(application|vendor');
+        $phpFilesDeny = strpos($content, '.*\.php(/|$)');
+        // With the opening brace, so a comment mentioning the directive cannot match.
+        $plainPhp = strpos($content, 'location ~ \.php$ {');
+
+        self::assertNotSame(false, $denyPos, 'The private-directory deny block must exist.');
+        self::assertNotSame(false, $phpFilesDeny, 'The PHP-files deny block must exist.');
+        self::assertLessThan($phpFilesDeny, $denyPos, 'The /application/ deny must stand before the PHP-files deny.');
+        self::assertLessThan($plainPhp, $denyPos, 'The /application/ deny must stand before the .php handler location.');
+    }
 }
