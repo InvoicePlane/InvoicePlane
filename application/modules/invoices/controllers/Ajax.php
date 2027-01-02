@@ -363,8 +363,8 @@ class Ajax extends Admin_Controller
         $data = [
             'invoice_groups' => $this->mdl_invoice_groups->get()->result(),
             'tax_rates'      => $this->mdl_tax_rates->get()->result(),
-            'invoice_id'     => $this->security->xss_clean($this->input->post('invoice_id')),
-            'invoice'        => $this->mdl_invoices->where('ip_invoices.invoice_id', $this->security->xss_clean($this->input->post('invoice_id')))->get()->row(),
+            'invoice_id'     => (int) $this->input->post('invoice_id'),
+            'invoice'        => $this->mdl_invoices->where('ip_invoices.invoice_id', (int) $this->input->post('invoice_id'))->get()->row(),
             'client'         => $this->mdl_clients->get_by_id($this->input->post('client_id')),
         ];
 
@@ -387,7 +387,7 @@ class Ajax extends Admin_Controller
             }
 
             $target_id = $this->mdl_invoices->save();
-            $source_id = $this->security->xss_clean($this->input->post('invoice_id'));
+            $source_id = (int) $this->input->post('invoice_id');
 
             $this->mdl_invoices->copy_invoice($source_id, $target_id);
 
@@ -413,7 +413,7 @@ class Ajax extends Admin_Controller
 
         $data = [
             'user_id'    => $this->security->xss_clean($this->input->post('user_id')),
-            'invoice_id' => $this->security->xss_clean($this->input->post('invoice_id')),
+            'invoice_id' => (int) $this->input->post('invoice_id'),
             'users'      => $this->mdl_users->get_latest(),
         ];
 
@@ -432,7 +432,7 @@ class Ajax extends Admin_Controller
         $user    = $this->mdl_users->where('ip_users.user_id', $user_id)->get()->row();
 
         if ( ! empty($user)) {
-            $invoice_id = $this->security->xss_clean($this->input->post('invoice_id'));
+            $invoice_id = (int) $this->input->post('invoice_id');
 
             $db_array = [
                 'user_id' => $user_id,
@@ -462,7 +462,7 @@ class Ajax extends Admin_Controller
 
         $data = [
             'client_id'  => $this->security->xss_clean($this->input->post('client_id')),
-            'invoice_id' => $this->security->xss_clean($this->input->post('invoice_id')),
+            'invoice_id' => (int) $this->input->post('invoice_id'),
             'clients'    => $this->mdl_clients->get_latest(),
         ];
 
@@ -481,7 +481,7 @@ class Ajax extends Admin_Controller
         $client    = $this->mdl_clients->where('ip_clients.client_id', $client_id)->get()->row();
 
         if ( ! empty($client)) {
-            $invoice_id = $this->security->xss_clean($this->input->post('invoice_id'));
+            $invoice_id = (int) $this->input->post('invoice_id');
 
             $db_array = [
                 'client_id' => $client_id,
@@ -573,7 +573,7 @@ class Ajax extends Admin_Controller
         $this->load->model('mdl_invoices_recurring');
 
         $data = [
-            'invoice_id'        => $this->security->xss_clean($this->input->post('invoice_id')),
+            'invoice_id'        => (int) $this->input->post('invoice_id'),
             'recur_frequencies' => $this->mdl_invoices_recurring->recur_frequencies,
         ];
 
@@ -600,8 +600,8 @@ class Ajax extends Admin_Controller
         $data = [
             'invoice_groups' => $this->mdl_invoice_groups->get()->result(),
             'tax_rates'      => $this->mdl_tax_rates->get()->result(),
-            'invoice_id'     => $this->security->xss_clean($this->input->post('invoice_id')),
-            'invoice'        => $this->mdl_invoices->where('ip_invoices.invoice_id', $this->security->xss_clean($this->input->post('invoice_id')))->get()->row(),
+            'invoice_id'     => (int) $this->input->post('invoice_id'),
+            'invoice'        => $this->mdl_invoices->where('ip_invoices.invoice_id', (int) $this->input->post('invoice_id'))->get()->row(),
         ];
 
         $this->layout->load_view('invoices/modal_create_credit', $data);
@@ -623,7 +623,7 @@ class Ajax extends Admin_Controller
             }
 
             $target_id = $this->mdl_invoices->save();
-            $source_id = $this->security->xss_clean($this->input->post('invoice_id'));
+            $source_id = (int) $this->input->post('invoice_id');
 
             // Mark the target as a credit invoice before its (negative) items are copied, so the
             // amounts calculation recognises the negative total as legitimate.
