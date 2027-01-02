@@ -159,6 +159,39 @@ class InvoicesAjaxControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    public function it_discards_unknown_item_properties_instead_of_passing_them_to_the_query_builder(): void
+    {
+        /*
+         * Regression for GHSA-pmff-6v5p-xpqw: the decoded items JSON went to the
+         * query builder as-is, and identifier protection returns names containing
+         * parentheses or quotes untouched, so a crafted property name could close
+         * the column list and inject SQL (CWE-89). Unknown keys must never reach
+         * insert()/update().
+         */
+
+        /* Arrange */
+        $clientId  = $this->seedClient();
+        $invoiceId = $this->seedInvoice($clientId, ['invoice_number' => 'SAVE-INJ-001', 'invoice_date_due' => '2029-01-01']);
+        $payload   = array_merge($this->validSavePayload($invoiceId), [
+            'invoice_date_due' => '2030-01-15',
+            'items'            => json_encode([[
+                'invoice_id'   => (string) $invoiceId, 'item_id' => '', 'item_name' => 'Widget', 'item_description' => '', 'item_quantity' => '2',
+                'item_price'   => '50', 'item_discount_amount' => '', 'item_product_id' => '', 'item_product_unit_id' => '',
+                'item_task_id' => '', 'item_tax_rate_id' => '0',
+                'evil (SELECT user_password FROM ip_users WHERE user_id = 1 LIMIT 1) x' => 'leak',
+            ]]),
+        ]);
+
+        /* Act */
+        $response = $this->ajax('POST', '/invoices/ajax/save', $payload);
+
+        /* Assert: the legitimate item saves, the hostile key is discarded, no DB error */
+        $json = json_decode($response->body(), true);
+        self::assertSame(1, $json['success'] ?? null, 'Body: ' . substr($response->body(), 0, 400));
+        $this->assertDatabaseHas('ip_invoice_items', ['invoice_id' => $invoiceId, 'item_name' => 'Widget']);
+    }
+
+    #[Test]
     public function it_fails_to_save_an_invoice_without_invoice_date_due(): void
     {
         /* Arrange */

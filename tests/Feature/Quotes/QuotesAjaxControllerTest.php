@@ -155,6 +155,37 @@ class QuotesAjaxControllerTest extends AbstractTestCase
     }
 
     #[Test]
+    public function it_discards_unknown_quote_item_properties_instead_of_passing_them_to_the_query_builder(): void
+    {
+        /*
+         * Regression for GHSA-pmff-6v5p-xpqw (quotes side): the decoded items JSON
+         * went to the query builder as-is, and identifier protection returns names
+         * containing parentheses or quotes untouched, so a crafted property name
+         * could close the column list and inject SQL (CWE-89). Unknown keys must
+         * never reach insert()/update().
+         */
+
+        /* Arrange */
+        $clientId = $this->seedClient();
+        $quoteId  = $this->seedQuote($clientId, ['quote_status_id' => 1, 'quote_number' => '']);
+        $item     = $this->itemPayload($quoteId, 'Widget', '2', '50');
+        $item['evil (SELECT user_password FROM ip_users WHERE user_id = 1 LIMIT 1) x'] = 'leak';
+        $payload  = array_merge($this->savePayload($quoteId), [
+            'quote_status_id' => '2',
+            'quote_number'    => '',
+            'items'           => json_encode([$item]),
+        ]);
+
+        /* Act */
+        $response = $this->ajax('POST', '/quotes/ajax/save', $payload);
+
+        /* Assert: the legitimate item saves, the hostile key is discarded, no DB error */
+        $json = json_decode($response->body(), true);
+        self::assertSame(1, $json['success'] ?? null, 'Body: ' . substr($response->body(), 0, 400));
+        $this->assertDatabaseHas('ip_quote_items', ['quote_id' => $quoteId, 'item_name' => 'Widget']);
+    }
+
+    #[Test]
     public function it_keeps_a_draft_quote_unnumbered_when_saved_as_draft(): void
     {
         /* Arrange */
