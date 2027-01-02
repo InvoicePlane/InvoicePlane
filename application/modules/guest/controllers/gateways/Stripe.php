@@ -46,6 +46,23 @@ class Stripe extends Base_Controller
             show_404();
         }
 
+        // Refuse to create a checkout session when online payments or this gateway
+        // are disabled. guest/controllers/Payment_information::form() computes an
+        // allowlist of enabled gateways, but the directly routable gateway endpoints
+        // never repeated that check.
+        if ( ! $this->_gatewayAvailable()) {
+            show_404();
+        }
+
+        // Refuse to create a checkout session with test-mode Stripe keys:
+        // test keys cannot create live checkout sessions for real invoices.
+        // GHSA-7ch9-fxq2-w928: test-mode Stripe must not settle real invoices.
+        $apiKey = $this->crypt->decode(get_setting('gateway_stripe_apiKey'));
+        if (is_string($apiKey) && str_starts_with($apiKey, 'sk_test_')) {
+            log_message('warning', __CLASS__ . '::' . __FUNCTION__ . ' - Rejected test-mode Stripe API key for checkout session creation for invoice key ' . sanitize_for_logging((string) $invoice_url_key));
+            show_404();
+        }
+
         $invoice = $this->mdl_invoices->guest_visible()->where('ip_invoices.invoice_url_key', $invoice_url_key)->get()->row();
 
         // Security: Verify the invoice exists and is guest-visible
@@ -105,6 +122,11 @@ class Stripe extends Base_Controller
             redirect('guest/view/invoices');
         }
 
+        // Refuse to capture when online payments or this gateway are disabled.
+        if ( ! $this->_gatewayAvailable()) {
+            show_404();
+        }
+
         // Initialised up front: the finally block runs even when retrieve() throws.
         $session  = null;
         $invoice  = null;
@@ -115,6 +137,15 @@ class Stripe extends Base_Controller
         try {
             // Retrieve the Checkout Session from Stripe
             $session = $this->stripeClient()->checkout->sessions->retrieve($checkout_session_id);
+
+            // Reject test-mode Stripe sessions: do not settle real invoices
+            // against sandbox/test payments. livemode=false means test mode.
+            // GHSA-7ch9-fxq2-w928: test-mode Stripe must not settle real invoices.
+            if (! (bool) $session->livemode) {
+                log_message('warning', __CLASS__ . '::' . __FUNCTION__ . ' - Rejected test-mode Stripe callback for checkout session ' . sanitize_for_logging($checkout_session_id));
+                $this->session->set_flashdata('alert_error', trans('online_payment_test_mode_rejected'));
+                redirect('guest/view/invoices');
+            }
 
             // Debug logging
             log_message('debug', __CLASS__ . '::' . __FUNCTION__ . ' reached, status: ' . $session->status . ' payment_status: ' . $session->payment_status . ', checkout_session_id: ' . sanitize_for_logging($checkout_session_id));
@@ -251,5 +282,23 @@ class Stripe extends Base_Controller
     protected function stripeClient(): StripeClient
     {
         return $this->stripe ??= new StripeClient($this->crypt->decode(get_setting('gateway_stripe_apiKey')));
+    }
+
+    /**
+     * Are online payments globally enabled and is this gateway enabled?
+     *
+     * guest/controllers/Payment_information::form() computes an allowlist of
+     * enabled, payment-method-compatible gateways, but the directly routable
+     * gateway endpoints never repeated that check. This helper closes the gap:
+     * it enforces the global enable_online_payments switch and the per-gateway
+     * enabled flag before any checkout session is created or any callback is
+     * recorded.
+     *
+     * @return bool true when online payments and the Stripe gateway are both enabled
+     */
+    private function _gatewayAvailable(): bool
+    {
+        return (int) get_setting('enable_online_payments') === 1
+            && (int) get_setting('gateway_stripe_enabled') === 1;
     }
 }
