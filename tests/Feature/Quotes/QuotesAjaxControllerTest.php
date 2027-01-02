@@ -590,4 +590,32 @@ class QuotesAjaxControllerTest extends AbstractTestCase
             'user_id'            => '1',
         ];
     }
+
+    #[Test]
+    public function it_casts_the_posted_quote_id_in_the_copy_quote_modal(): void
+    {
+        /* Arrange */
+        $clientId = $this->seedClient();
+        $quoteId  = $this->databaseInsert('ip_quotes', [
+            'user_id'             => 1,
+            'client_id'           => $clientId,
+            'invoice_group_id'    => 1,
+            'quote_status_id'     => 2,
+            'quote_date_created'  => date('Y-m-d'),
+            'quote_date_modified' => date('Y-m-d H:i:s'),
+            'quote_date_expires'  => date('Y-m-d', strtotime('+30 days')),
+            'quote_number'        => 'QUO-' . time() . '-' . random_int(100, 999),
+            'quote_url_key'       => bin2hex(random_bytes(16)),
+        ]);
+        $payload = $quoteId . '"; alert(1); x="';
+
+        /* Act */
+        $response = $this->ajax('POST', '/quotes/ajax/modal_copy_quote', ['quote_id' => $payload]);
+
+        /* Assert */
+        self::assertSame(200, $response->statusCode(), 'Body: ' . substr($response->body(), 0, 300));
+        $this->assertResponseBodyNotContains($response, 'alert(1)');
+        $this->assertResponseBodyNotContains($response, 'x="');
+        $this->assertResponseBodyContains($response, 'quote_id: ' . $quoteId . ',');
+    }
 }

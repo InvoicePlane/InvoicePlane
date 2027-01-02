@@ -645,4 +645,40 @@ class InvoicesAjaxControllerTest extends AbstractTestCase
             'items'                    => '[]',
         ];
     }
+
+    #[Test]
+    public function it_casts_the_posted_invoice_id_in_the_create_recurring_modal(): void
+    {
+        /* Arrange */
+        $clientId  = $this->seedClient();
+        $invoiceId = $this->seedInvoice($clientId);
+        $payload   = $invoiceId . '"; alert(1); x="';
+
+        /* Act */
+        $response = $this->ajax('POST', '/invoices/ajax/modal_create_recurring', ['invoice_id' => $payload]);
+
+        /* Assert: the id reaches the view as an integer, the payload never does */
+        self::assertSame(200, $response->statusCode(), 'Body: ' . substr($response->body(), 0, 300));
+        $this->assertResponseBodyNotContains($response, 'alert(1)');
+        $this->assertResponseBodyNotContains($response, 'x="');
+        $this->assertResponseBodyContains($response, 'invoice_id: ' . $invoiceId . ',');
+    }
+
+    #[Test]
+    public function it_casts_the_posted_invoice_id_in_the_create_credit_modal(): void
+    {
+        /* Arrange */
+        $clientId  = $this->seedClient();
+        $invoiceId = $this->seedInvoice($clientId);
+        $payload   = $invoiceId . '"; alert(1); x="';
+
+        /* Act */
+        $response = $this->ajax('POST', '/invoices/ajax/modal_create_credit', ['invoice_id' => $payload]);
+
+        /* Assert */
+        self::assertSame(200, $response->statusCode(), 'Body: ' . substr($response->body(), 0, 300));
+        $this->assertResponseBodyNotContains($response, 'alert(1)');
+        $this->assertResponseBodyNotContains($response, 'x="');
+        $this->assertResponseBodyContains($response, 'invoice_id: ' . $invoiceId . ',');
+    }
 }
