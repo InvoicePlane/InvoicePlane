@@ -90,24 +90,15 @@ class Admin_Controller extends User_Controller
         // Default to false (insecure) if flags are not set - this ensures we warn about missing config
         $setup_completed = env_bool('SETUP_COMPLETED', false);
         $disable_setup   = env_bool('DISABLE_SETUP', false);
-        $encryption_key  = env('ENCRYPTION_KEY', '');
 
-        // If either flag is not properly set, show a security warning
-        if ( ! $setup_completed || ! $disable_setup) {
-            $warning_parts = [];
+        $warning_parts = [];
 
-            if ( ! $setup_completed) {
-                $warning_parts[] = trans('setup_completed_flag_false');
-            }
+        if ( ! $setup_completed) {
+            $warning_parts[] = trans('setup_completed_flag_false');
+        }
 
-            if ( ! $disable_setup) {
-                $warning_parts[] = trans('disable_setup_flag_false');
-            }
-
-            // Format: "Security Warning: [flags]. [description] [instructions]"
-            $warning_message = sprintf('%s', trans('security_warning'));
-
-            $this->session->set_flashdata('alert_warning', $warning_message);
+        if ( ! $disable_setup) {
+            $warning_parts[] = trans('disable_setup_flag_false');
         }
 
         // Security: warn when encryption key is empty (GHSA-f5p4-g442-828c).
@@ -115,8 +106,17 @@ class Admin_Controller extends User_Controller
         // a known empty key — anyone with read access to the settings table can
         // decrypt them. The setup wizard generates a key on first run, but
         // file-based installs (ipconfig.php) may still have an empty key.
-        if ($encryption_key === '' || $encryption_key === null) {
-            $this->session->set_flashdata('alert_warning', trans('security_warning_encryption_key_empty'));
+        // Merged into the same warning message as the setup flags: a second
+        // set_flashdata() on the same key would silently replace the first.
+        if ((string) env('ENCRYPTION_KEY', '') === '') {
+            $warning_parts[] = trans('security_warning_encryption_key_empty');
+        }
+
+        if ($warning_parts !== []) {
+            // Format: "Security Warning: [flags]. [description] [instructions]"
+            $warning_message = sprintf('%s (%s)', trans('security_warning'), implode('; ', $warning_parts));
+
+            $this->session->set_flashdata('alert_warning', $warning_message);
         }
 
         // Mark as checked for this session
