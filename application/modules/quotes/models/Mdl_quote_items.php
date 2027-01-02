@@ -92,6 +92,10 @@ class Mdl_Quote_Items extends Response_Model
      */
     public function save($id = null, $db_array = null, &$global_discount = [])
     {
+        // The items JSON arrives as an object with request-controlled property
+        // names; unknown names must never reach the query builder (GHSA-pmff-6v5p-xpqw).
+        $db_array = $this->filterDbArrayToColumns($db_array);
+
         $id = parent::save($id, $db_array);
 
         $this->load->model([
