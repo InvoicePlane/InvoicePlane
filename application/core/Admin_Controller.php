@@ -90,6 +90,7 @@ class Admin_Controller extends User_Controller
         // Default to false (insecure) if flags are not set - this ensures we warn about missing config
         $setup_completed = env_bool('SETUP_COMPLETED', false);
         $disable_setup   = env_bool('DISABLE_SETUP', false);
+        $encryption_key  = env('ENCRYPTION_KEY', '');
 
         // If either flag is not properly set, show a security warning
         if ( ! $setup_completed || ! $disable_setup) {
@@ -107,6 +108,15 @@ class Admin_Controller extends User_Controller
             $warning_message = sprintf('%s', trans('security_warning'));
 
             $this->session->set_flashdata('alert_warning', $warning_message);
+        }
+
+        // Security: warn when encryption key is empty (GHSA-f5p4-g442-828c).
+        // An empty key means SMTP, gateway, and PDF secrets are encrypted with
+        // a known empty key — anyone with read access to the settings table can
+        // decrypt them. The setup wizard generates a key on first run, but
+        // file-based installs (ipconfig.php) may still have an empty key.
+        if ($encryption_key === '' || $encryption_key === null) {
+            $this->session->set_flashdata('alert_warning', trans('security_warning_encryption_key_empty'));
         }
 
         // Mark as checked for this session
